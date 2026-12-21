@@ -1,0 +1,39 @@
+# Configuração de EXEMPLO (dados fictícios) — vai para o Git.
+#
+# Para usar na sua instituição, copie para config/instituicao.toml e preencha.
+# O arquivo instituicao.toml NÃO vai para o Git (está no .gitignore).
+
+[instituicao]
+sigla = "IEX"
+nome = "Instituição de Ensino Exemplo"
+sistema = "Consulta Contábil"
+sistema_origem = "ERP"            # nome do sistema contábil de onde vêm os dados
+
+[entidades]
+# Códigos de entidade que aparecem na plataforma (a primeira é o padrão).
+# Pode ser sobrescrito pela variável de ambiente ENTIDADES_PERMITIDAS.
+permitidas = ["1001", "1002"]
+
+[sincronizacao]
+# Origem no Databricks ("catalogo.schema") = schema de destino no PostgreSQL
+origens = { "catalogo_exemplo.contabilidade" = "contabil" }
+# Tabela que informa quando o pipeline de origem terminou (status, data_final). Vazio = não conferir.
+tabela_controle = "catalogo_exemplo.contabilidade.infojobrefresh_last"
+# Tabelas grandes ou não usadas que não devem ser copiadas
+ignorar = []
+max_linhas_por_tabela = 15000000
+
+[interface]
+exemplo_prefixo_departamento = "Ex.: 8 ou 61, 62"
+
+[ia]
+# Regras de negócio da instituição, acrescentadas às instruções do assistente.
+regras_extras = """
+- O centro de custos "Projetos" corresponde aos departamentos que começam com 8.
+"""
+exemplos = [
+  "Qual o total de despesas com energia elétrica neste ano?",
+  "Quanto cada departamento gastou no último mês?",
+  "Compare o orçado e o realizado de pessoal até agora neste ano.",
+  "Quais foram os 10 maiores lançamentos do último mês?",
+]

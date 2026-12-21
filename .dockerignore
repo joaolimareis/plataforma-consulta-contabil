@@ -1,0 +1,11 @@
+.env
+.git
+.github
+.streamlit/secrets.toml
+__pycache__
+.pytest_cache
+.ruff_cache
+tests
+docs
+registros
+*.xlsx

@@ -1,0 +1,72 @@
+# Plataforma de consulta contábil
+# Sobe o banco e a plataforma:      docker compose up -d
+# Roda a sincronização na mão:      docker compose run --rm sincronizacao
+# (no dia a dia quem roda a sincronização é o cron, ver instalacao/crontab.txt)
+
+services:
+  banco:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${BANCO_NOME:-contabil}
+      POSTGRES_USER: ${BANCO_ADMIN:-admin_contabil}
+      POSTGRES_PASSWORD: ${SENHA_ADMIN_BANCO}
+      LEITURA_SENHA: ${SENHA_LEITURA_BANCO}
+      TZ: America/Sao_Paulo
+    volumes:
+      - dados_banco:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    # Só acessível de DENTRO do servidor (para manutenção). Não fica exposto na rede.
+    ports:
+      - "127.0.0.1:${PORTA_BANCO:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      retries: 5
+    shm_size: 256mb
+
+  plataforma:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: postgresql+psycopg://leitura_plataforma:${SENHA_LEITURA_BANCO}@banco:5432/${BANCO_NOME:-contabil}
+      USUARIOS_PERMITIDOS: ${USUARIOS_PERMITIDOS:-}
+      ENTIDADES_PERMITIDAS: ${ENTIDADES_PERMITIDAS:-}   # vazio = usa config/instituicao.toml
+      IA_PROVEDOR: ${IA_PROVEDOR:-}
+      IA_CHAVE: ${IA_CHAVE:-}
+      IA_MODELO: ${IA_MODELO:-}
+      IA_AZURE_ENDPOINT: ${IA_AZURE_ENDPOINT:-}
+      IA_ENVIAR_RESULTADOS: ${IA_ENVIAR_RESULTADOS:-sim}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./registros:/app/registros   # perguntas feitas ao assistente (sem os resultados)
+      - ./config:/app/config:ro      # configuração da instituição (fora do Git)
+      - ./assets:/app/assets:ro      # logotipo das exportações
+    ports:
+      - "${PORTA_PLATAFORMA:-8501}:8501"
+
+  sincronizacao:
+    build: .
+    profiles: ["sincronizacao"]   # não sobe sozinho; roda pelo cron
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      DATABRICKS_HOST: ${DATABRICKS_HOST}
+      DATABRICKS_HTTP_PATH: ${DATABRICKS_HTTP_PATH}
+      DATABRICKS_TOKEN: ${DATABRICKS_TOKEN:-}
+      DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:-}
+      DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:-}
+      POSTGRES_URL_SYNC: postgresql://admin_aasi:${SENHA_ADMIN_BANCO}@banco:5432/${BANCO_NOME:-contabil}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./config:/app/config:ro
+    command: ["python", "sincronizacao/sincronizar.py"]
+    healthcheck:
+      disable: true   # o teste de saúde da imagem é da plataforma, não da sincronização
+
+volumes:
+  dados_banco:

@@ -1,0 +1,5 @@
+# Scripts que rodam no Linux precisam de fim de linha LF, mesmo quando editados no Windows
+* text=auto eol=lf
+*.png binary
+*.xlsx binary
+*.pdf binary

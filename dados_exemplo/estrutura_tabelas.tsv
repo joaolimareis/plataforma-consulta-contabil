@@ -1,0 +1,252 @@
+table_name	column_name	data_type	comment
+bridgeanalises	AreaCod	STRING	null
+bridgeanalises	ContaCod	STRING	null
+bridgeanalises	PlanoContasCod	STRING	null
+bridgeanalises	ContaBusinessKey	STRING	null
+bridgeanalises	FundoCod	STRING	null
+bridgeanalises	RestricaoCod	STRING	null
+bridgeanalises	DepartamentoBusinessKeyReference	STRING	null
+bridgeanalises	isbeginningbalanceonly	BOOLEAN	null
+bridgeanalises	isyearendingonly	BOOLEAN	null
+bridgeanalises	isonlydebit	BOOLEAN	null
+bridgeanalises	isonlycredit	BOOLEAN	null
+bridgeanalises	includesubaccount	BOOLEAN	null
+bridgeanalises	sourcebalancetypeenum	LONG	null
+bridgeanalises	issummaryheading	BOOLEAN	null
+bridgeanalises	factor	LONG	null
+bridgeanalises	targetbalancetypeenum	LONG	null
+bridgeanalises	groupcod	STRING	null
+bridgeanalises	groupnome	STRING	null
+bridgeanalises	dimensaoOrdenacao	LONG	null
+bridgeanalises	dimensaoCod	STRING	null
+bridgeanalises	dimensaoNome	STRING	null
+bridgeanalises	tipoAnaliseCod	STRING	null
+bridgeanalises	tipoAnaliseNome	STRING	null
+bridgeanalises	isfinancialactivityreport	BOOLEAN	null
+bridgeanalises	isoutofnature	BOOLEAN	null
+bridgeanalises	issummaryactivityfunctionreport	BOOLEAN	null
+bridgeconta	ContaBusinessKey	STRING	Este é a chave para ligar com as tabelas fato. É a conta que recebe lançamento. Exemplo fatorazao.ContaBusinessKey = bridgeconta.ContaBusinessKey
+bridgeconta	ContaBusinessKeyReference	STRING	Esta é a chave para ligar com a tabela dimconta. Exemplo dimconta.ContaBusinessKey = bridgeconta.ContaBusinessKeyReference. Por meio desta coluna é possível filtrar ou agrupar a conta 0D-Alocado por exemplo.
+bridgeconta	recursionlevel	INT	É o nível de recursividade a partir da conta que recebe lançamento.
+bridgedepartamento	DepartamentoBusinessKey	STRING	Este é a chave para ligar com as tabelas fato. É o departamento que recebe lançamento. Exemplo fatorazao.DepartamentoBusinessKey = bridgedepartamento.DepartamentoBusinessKey
+bridgedepartamento	DepartamentoBusinessKeyReference	STRING	Esta é a chave para ligar com a tabela dimdepartamento. Exemplo dimdepartamento.DepartamentoBusinessKey =  bridgedepartamento.DepartamentoBusinessKeyReference. Por meio desta coluna é possível filtrar ou agrupar o departamento 0D-Alocado por exemplo.
+bridgedepartamento	recursionlevel	INT	É o nível de recursividade a partir do departamento que recebe lançamento.
+bridgedepartamentoentidade	DepartamentoEntidadeBusinessKey	STRING	Este é a chave para ligar com as tabelas fato. É o departamento que recebe lançamento. Exemplo fatorazao.DepartamentoEntidadeBusinessKey = bridgedepartamentoentidade.DepartamentoEntidadeBusinessKey
+bridgedepartamentoentidade	DepartamentoEntidadeBusinessKeyReference	STRING	Esta é a chave para ligar com a tabela dimdepartamentoentidade. Exemplo dimdepartamentoentidade.DepartamentoEntidadeBusinessKey =  bridgedepartamentoentidade.DepartamentoEntidadeBusinessKeyReference. Por meio desta coluna é possível filtrar ou agrupar o departamento 0D-Alocado por exemplo.
+bridgedepartamentoentidade	recursionlevel	INT	É o nível de recursividade a partir do departamento que recebe lançamento.
+bridgefundo	FundoCod	STRING	Este é a chave para ligar com as tabelas fato. É a fundo que recebe lançamento. Exemplo fatorazao.fundoCod = bridgefundo.fundoCod
+bridgefundo	FundoCodReference	STRING	Esta é a chave para ligar com a tabela dimfundo. Exemplo dimfundo.fundoCod = bridgefundo.fundoCodReference. Por meio desta coluna é possível filtrar ou agrupar a fundo 0-Todas Restrições por exemplo.
+bridgefundo	recursionlevel	INT	É o nível de recursividade a partir da fundo que recebe lançamento.
+bridgeperiodoentidade	EntidadeCod	STRING	Código da entidade
+bridgeperiodoentidade	DataId	DATE	É a data de referencia da dimensão calendário.
+bridgeperiodoentidade	_source	STRING	É a origem de dados de cada linha.
+bridgeperiodoentidade	Ano	INT	É o ano de referencia da dimensão calendário.
+bridgeperiodoentidade	Mes	INT	É o mes de referencia da dimensão calendário.
+bridgeperiodoentidade	UltimoDiaMes	DATE	É o ultimo dia do mes de referencia.
+bridgeperiodoentidade	PrimeiroDiaMes	DATE	É o primeiro dia do mes de referencia.
+bridgeperiodoentidade	DataFechamento	TIMESTAMP	É a data de fechamento do período.
+bridgeperiodoentidade	FechadoPor	STRING	É o usuário que fechou o período.
+bridgerestricao	RestricaoCod	STRING	Este é a chave para ligar com as tabelas fato. É a restricao que recebe lançamento. Exemplo fatorazao.RestricaoCod = bridgerestricao.RestricaoCod
+bridgerestricao	RestricaoCodReference	STRING	Esta é a chave para ligar com a tabela dimrestricao. Exemplo dimrestricao.RestricaoCod = bridgerestricao.RestricaoCodReference. Por meio desta coluna é possível filtrar ou agrupar a restricao 0-Todas Restrições por exemplo.
+bridgerestricao	recursionlevel	INT	É o nível de recursividade a partir da restricao que recebe lançamento.
+dimarea	AreaCod	STRING	Código de Área
+dimarea	AreaNome_es	STRING	Nome de Área em Espanhol
+dimarea	AreaNome_br	STRING	Nome de Área em Português
+dimarea	NivelOrganizacional	LONG	Nível Organizacional
+dimarea	PercentualCapitalOperacional	DECIMAL	Porcentual do Capital Operacional
+dimconta	ContaBusinessKey	STRING	Chave de negócio da Conta
+dimconta	ContaCod	STRING	Código da conta
+dimconta	PlanoContasCod	STRING	Código do Plano de Contas
+dimconta	Contapai	STRING	Conta Pai
+dimconta	ContaNome_es	STRING	Nome da Conta em Espanhol
+dimconta	ContaNome_br	STRING	Nome da Conta em Português
+dimconta	TipoSubcontaCod	STRING	Código do Tipo de Subconta
+dimconta	ContaNatureza	STRING	Natureza da conta pode ser Débito = D ou Crédito = C, caso não exista retorna Não Informado = NI
+dimconta	AceitaLancamentos	BOOLEAN	Aceita Lançamentos
+dimdepartamento	DepartamentoBusinessKey	STRING	Chave de negócio do Departamento
+dimdepartamento	DepartamentoCod	STRING	Código do Departamento
+dimdepartamento	EntidadeCod	STRING	Código da Entidade
+dimdepartamento	DepartamentoNome_es	STRING	Nome do Departamento em Espanhol
+dimdepartamento	DepartamentoNome_br	STRING	Nome do Departamento em Português
+dimdepartamento	DepartamentoPaiBusinessKey	STRING	Chave de negócio do Departamento Pai
+dimdepartamento	DepartamentoPaiCod	STRING	Código do Departamento Pai
+dimdepartamento	AceitaLancamentos	BOOLEAN	Aceita Lançamentos
+dimdepartamento	EPadrao	BOOLEAN	É Padrão
+dimdepartamentoentidade	DepartamentoEntidadeBusinessKey	STRING	Chave de negócio do Departamento
+dimdepartamentoentidade	DepartamentoCod	STRING	Código do Departamento
+dimdepartamentoentidade	EntidadeCod	STRING	Código da Entidade
+dimdepartamentoentidade	DepartamentoNome_es	STRING	Nome do Departamento em Espanhol
+dimdepartamentoentidade	DepartamentoNome_br	STRING	Nome do Departamento em Português
+dimdepartamentoentidade	DepartamentoPaiEntidadeBusinessKey	STRING	Chave de negócio do Departamento Pai
+dimdepartamentoentidade	DepartamentoPaiCod	STRING	Código do Departamento Pai
+dimdepartamentoentidade	AceitaLancamentos	BOOLEAN	Aceita Lançamentos
+dimentidade	EntidadeCod	STRING	Código da Entidade
+dimentidade	EntidadeNome	STRING	Nome da Entidade
+dimentidade	AreaCod	STRING	Área
+dimentidade	AreaNome_es	STRING	Nome da Área em Espanhol
+dimentidade	AreaNome_br	STRING	Nome da Área em Português
+dimentidade	MoedaBase	STRING	Moeda Base
+dimentidade	FiscalId	STRING	ID Fiscal
+dimfundo	FundoCod	STRING	Código do Fundo
+dimfundo	FundoNome_br	STRING	Nome do Fundo em Português Brasil
+dimfundo	FundoNome_es	STRING	Nome do Fundo em Espanhol
+dimfundo	FundoPaiCod	STRING	Código do Fundo Pai
+dimfundo	AceitaLancamentos	BOOLEAN	Aceita Lançamentos
+dimplanocontas	PlanoContasCod	STRING	Código do Plano de Contas
+dimplanocontas	PlanoContasNome_es	STRING	Nome em Espanhol do Plano de Contas
+dimplanocontas	PlanoContasNome_br	STRING	Nome em Português do Plano de Contas
+dimplanocontas	PlanoContasAuxiliarCod	STRING	Código Auxiliar do Plano de Contas
+dimrestricao	RestricaoCod	STRING	Código da Restrição
+dimrestricao	RestricaoNome_br	STRING	Nome da Restrição em Português Brasil
+dimrestricao	RestricaoNome_es	STRING	Nome da Restrição em Espanhol
+dimrestricao	RestricaoPaiCod	STRING	Código da Restrição Pai
+dimrestricao	AceitaLancamentos	BOOLEAN	Aceita Lançamentos
+dimsubconta	SubcontaBusinessKey	STRING	Chave de Negócio da Subconta
+dimsubconta	SubcontaCod	STRING	Código da Subconta
+dimsubconta	SubcontaNome	STRING	Nome da Subconta
+dimsubconta	TipoSubcontaCod	STRING	Código do Tipo de Subconta
+dimsubconta	TipoSubcontaNome_es	STRING	Nome do Tipo de Subconta em Espanhol
+dimsubconta	TipoSubcontaNome_br	STRING	Nome do Tipo de Subconta em Português Brasil
+dimsubconta	EntidadeCod	STRING	Código da Entidade
+dimsubconta	EHabilitada	BOOLEAN	Habilitada
+dimsubconta	EPadrao	BOOLEAN	Padrão
+dimsubconta	MoedaSubconta	STRING	Moeda da Subconta
+dimtipolote	TipoLote	STRING	Tipo de Lote
+dimtipolote	TipoLoteDescricao	STRING	Descrição do Tipo de Lote
+dimtipolote	iseditable	BOOLEAN	Indica que o Tipo de Lote pode ser editado
+dimtipolote	islegalbalance	BOOLEAN	Marca lotes que compõe o saldo legal, inclui lotes de encerramento e de início
+dimtipolote	isadjustedbalance	BOOLEAN	Marca lotes que compõe o saldo ajustado, inclui lotes de início, não não inclui encerramento
+dimtipolote	islegalbalancemulticurrency	BOOLEAN	Marca lotes que compõe o saldo legal, inclui lotes de encerramento e de início
+dimtipolote	isadjustedbalancemulticurrency	BOOLEAN	Marca lotes que compõe o saldo ajustado, inclui lotes de início, não não inclui encerramento
+dimtipolote	isclosingyear	BOOLEAN	Identificador de lotes de encerramento
+dimtipolote	isbeginningbalance	BOOLEAN	Identificador de lotes de início
+dimtipolote	islastperiodnotallowed	BOOLEAN	Identificador de lotes de ajuste (AJ)
+dimtipolote	isauditingadjustment	BOOLEAN	Identificador de lotes de ajuste de auditoria (AA)
+dimtipolote	isallocationadjustment	BOOLEAN	Identificador de lotes de ajuste de alocação (MC)
+dimtipolote	iscashflowbalance	BOOLEAN	Identificador de lotes de saldo de fluxo de caixa (FC)
+dimtipolote	istemplate	BOOLEAN	Identificador de lotes de modelo (RI), Lotes que facilitam a digitação de alguns campos da tela de lançamento
+dimtipolote	iswiretransferallowed	BOOLEAN	Identificador de lotes de transferência bancária (WT)
+dimtipolote	isinvoiceallowed	BOOLEAN	
+dimtipolote	isdirectdebitallowed	BOOLEAN	
+dimtipolote	isardownloadallowed	BOOLEAN	
+dimtipolote	isdatepastallowed	BOOLEAN	
+dimtipolote	isreceiptschoolallowed	BOOLEAN	Identificador de lotes de recebimento de estudante (ME)
+dimtipolote	isrecurringentryallowed	BOOLEAN	
+dimtipolote	ischeckallowed	BOOLEAN	Marca Lotes que permitem emissão de Cheque
+dimtipolote	isapdownloadallowed	BOOLEAN	
+dimtipolote	isattachmentsallowed	BOOLEAN	
+dimtipolote	isschedulerequired	BOOLEAN	
+dimtipolote	isreceiptallowed	BOOLEAN	Marca Lotes que permitem emissão de recibo
+dimtipolote	iscalculated	BOOLEAN	
+fatoalocacao	EntidadeCod	STRING	Código da entidade
+fatoalocacao	ContaBusinessKey	STRING	Chave da conta
+fatoalocacao	ContaCod	STRING	Código da conta
+fatoalocacao	PlanoContasCod	STRING	Código do plano de contas
+fatoalocacao	SubcontaBusinessKey	STRING	Chave da subconta
+fatoalocacao	SubcontaCod	STRING	Código da subconta
+fatoalocacao	TipoSubcontaCod	STRING	Código do tipo de subconta
+fatoalocacao	FundoCod	STRING	Código do fundo
+fatoalocacao	RestricaoCod	STRING	Código da restrição
+fatoalocacao	DepartamentoBusinessKey	STRING	Chave do departamento
+fatoalocacao	DepartamentoCod	STRING	Código do departamento
+fatoalocacao	DataId	TIMESTAMP	Data do lançamento
+fatoalocacao	TipoLote	STRING	Tipo do lote
+fatoalocacao	NumeroLote	STRING	Número do lote
+fatoalocacao	Historico	STRING	Histórico
+fatoalocacao	DataVencimento	TIMESTAMP	Data de vencimento
+fatoalocacao	Comentario	STRING	Comentário
+fatoalocacao	ValorOriginal	DECIMAL	Valor original
+fatoalocacao	ValorNaoAlocado	DECIMAL	Valor não alocado
+fatoorcamento	EntidadeCod	STRING	Código da Entidade
+fatoorcamento	Ano	LONG	Ano
+fatoorcamento	Mes	LONG	Mês
+fatoorcamento	DataId	TIMESTAMP	Id da Data
+fatoorcamento	FundoCod	STRING	Código do Fundo
+fatoorcamento	DepartamentoEntidadeBusinessKey	STRING	Chave de negócio do DepartamentoEntidade tabela que ignora departamentos padrões
+fatoorcamento	DepartamentoBusinessKey	STRING	Chave de negócio do Departamento
+fatoorcamento	DepartamentoCod	STRING	Código do Departamento
+fatoorcamento	ContaBusinessKey	STRING	Chave de negócio da Conta
+fatoorcamento	ContaCod	STRING	Código da Conta
+fatoorcamento	SubcontaBusinessKey	STRING	Chave de negócio da Subconta
+fatoorcamento	SubcontaCod	STRING	Código da Subconta
+fatoorcamento	RestricaoCod	STRING	Código da Restrição
+fatoorcamento	Valor	DECIMAL	Valor
+fatoorcamento	MoedaBase	STRING	Moeda Base
+fatorazao	EntidadeCod	STRING	Código da Entidade
+fatorazao	DataId	TIMESTAMP	Id da Data
+fatorazao	TipoLote	STRING	Tipo do Lote
+fatorazao	NumeroLote	STRING	Número do Lote
+fatorazao	Item	LONG	Item
+fatorazao	Subitem	LONG	Subitem
+fatorazao	ContaBusinessKey	STRING	Chave de negócio da Conta
+fatorazao	ContaCod	STRING	Código da Conta
+fatorazao	PlanoContasCod	STRING	Código do Plano de Contas
+fatorazao	SubcontaBusinessKey	STRING	Chave de negócio da Subconta
+fatorazao	SubcontaCod	STRING	Código da Subconta
+fatorazao	TipoSubcontaCod	STRING	Código do Tipo de Subconta
+fatorazao	DepartamentoEntidadeBusinessKey	STRING	Chave de negócio do DepartamentoEntidade tabela que ignora departamentos padrões
+fatorazao	DepartamentoBusinessKey	STRING	Chave de negócio do Departamento
+fatorazao	DepartamentoCod	STRING	Código do Departamento
+fatorazao	FundoCod	STRING	Código do Fundo
+fatorazao	RestricaoCod	STRING	Código da Restrição
+fatorazao	Valor	DECIMAL	Valor
+fatorazao	MoedaBase	STRING	Moeda Base
+fatorazao	ValorSubconta	DECIMAL	Valor da Subconta
+fatorazao	MoedaSubconta	STRING	Moeda da Subconta
+fatorazao	Historico	STRING	Histórico
+fatorazao	DataVencimento	TIMESTAMP	Data de Vencimento
+fatorazao	Aviso	BOOLEAN	Aviso
+fatorazao	Comentario	STRING	Comentário
+fatorazao	EAtualizado	BOOLEAN	Está Atualizado
+fatorazao	LoteDataCriacao	TIMESTAMP	Data de Criação do Lote
+fatorazao	LoteCriadoPor	STRING	Usuario que criou o lote
+fatorazao	LoteDataAtualizacao	TIMESTAMP	Data de Atualização do Lote
+fatorazao	LoteAtualizadoPor	STRING	Usuario que atualizou o lote
+fatorazao	LoteDataAssinatura	TIMESTAMP	Data de Assinatura do Lote
+fatorazao	LoteAssinadoPor	STRING	Usuario que assinou o lote
+fatorazao	journalitemid	LONG	null
+fatorazao	_source	STRING	null
+fatosaldo	EntidadeCod	STRING	Código da Entidade
+fatosaldo	DataId	DATE	Id da Data
+fatosaldo	Ano	INT	Ano
+fatosaldo	Mes	INT	Mês
+fatosaldo	ContaBusinessKey	STRING	Chave de negócio da Conta
+fatosaldo	ContaCod	STRING	Código da Conta
+fatosaldo	PlanoContasCod	STRING	Código do Plano de Contas
+fatosaldo	SubcontaBusinessKey	STRING	Chave de negócio da Subconta
+fatosaldo	SubcontaCod	STRING	Código da Subconta
+fatosaldo	TipoSubcontaCod	STRING	Código do Tipo de Subconta
+fatosaldo	DepartamentoEntidadeBusinessKey	STRING	Chave de negócio do DepartamentoEntidade tabela que ignora departamentos padrões
+fatosaldo	DepartamentoBusinessKey	STRING	Chave de negócio do Departamento
+fatosaldo	DepartamentoCod	STRING	Código do Departamento
+fatosaldo	FundoCod	STRING	Código do Fundo
+fatosaldo	RestricaoCod	STRING	Código da Restrição
+fatosaldo	SaldoAnteriorLegal	DECIMAL	Saldo Anterior Legal, não inclui AJ.
+fatosaldo	DebitoMensalLegal	DECIMAL	Débito Mensal Legal, não inclui AJ e nem EA.
+fatosaldo	CreditoMensalLegal	DECIMAL	Crédito Mensal Legal, não inclui AJ e nem EA.
+fatosaldo	SaldoMensalLegal	DECIMAL	Saldo Mensal Legal
+fatosaldo	SaldoAcumuladoLegal	DECIMAL	Saldo Acumulado Legal, não inclui AJ e nem EA.
+fatosaldo	DebitoMensalAjustado	DECIMAL	Débito Mensal Ajustado, inclui AJ mas não EA.
+fatosaldo	CreditoMensalAjustado	DECIMAL	Crédito Mensal Ajustado, inclui AJ mas não EA.
+fatosaldo	SaldoMensalAjustado	DECIMAL	Saldo Mensal Ajustado
+fatosaldo	SaldoAcumuladoAjustado	DECIMAL	Saldo Acumulado Ajustado, inclui AJ mas não EA.
+fatosaldo	Saldo12MesesAjustado	DECIMAL	Saldo dos últimos 12 Meses Ajustado
+fatosaldo	DebitoMensalLegalSemEA	DECIMAL	Débito Mensal Legal, não inclui AJ nem EA.
+fatosaldo	CreditoMensalLegalSemEA	DECIMAL	Crédito Mensal Legal, não inclui AJ nem EA.
+fatosaldo	MoedaBase	STRING	Moeda Base
+fatosaldo	SaldoAnteriorSubcontaLegal	DECIMAL	Saldo Anterior Legal da Subconta
+fatosaldo	DebitoMensalSubcontaLegal	DECIMAL	Débito Mensal Legal da Subconta
+fatosaldo	CreditoMensalSubcontaLegal	DECIMAL	Crédito Mensal Legal da Subconta
+fatosaldo	SaldoMensalSubcontaLegal	DECIMAL	Saldo Mensal Legal da Subconta
+fatosaldo	SaldoAcumuladoSubcontaLegal	DECIMAL	Saldo Acumulado Legal da Subconta
+fatosaldo	DebitoMensalSubcontaAjustado	DECIMAL	Débito Mensal Ajustado da Subconta
+fatosaldo	CreditoMensalSubcontaAjustado	DECIMAL	Crédito Mensal Ajustado da Subconta
+fatosaldo	SaldoMensalSubcontaAjustado	DECIMAL	Saldo Mensal Ajustado da Subconta
+fatosaldo	SaldoAcumuladoSubcontaAjustado	DECIMAL	Saldo Acumulado Ajustado da Subconta
+fatosaldo	MoedaSubconta	STRING	Moeda da Subconta
+infojobrefresh_last	data_inicial	TIMESTAMP	The start time for the task or for the time period. Timezone information is recorded at the end of the value with +00:00 representing UTC.
+infojobrefresh_last	data_final	TIMESTAMP	The end time for the task or for the time period. Timezone information is recorded at the end of the value with +00:00 representing UTC.
+infojobrefresh_last	status	STRING	The outcome of the job task run.
+infojobrefresh_last	run_id	STRING	The ID of the task run.
+infojobrefresh_last	job_id	STRING	The ID of the job. Only unique within a single workspace.
+infojobrefresh_last	Nome_Tarefa	STRING	The reference key for a task in a job. This key is only unique within a single job.

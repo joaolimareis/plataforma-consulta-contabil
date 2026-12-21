@@ -1,0 +1,26 @@
+[project]
+name = "plataforma-consulta-contabil"
+version = "0.9.0"
+description = "Plataforma interna de consulta contábil com cópia diária do Databricks, filtros, exportação e assistente com IA."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["registros"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = [
+    "E501",   # linhas longas em SQL e textos de interface
+    "B008",
+    "SIM108",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["core", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

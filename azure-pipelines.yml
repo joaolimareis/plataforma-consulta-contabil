@@ -1,0 +1,31 @@
+# Verificação automática a cada envio para o Azure DevOps (padrão de código e testes)
+trigger:
+  branches:
+    include: ["*"]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  POSTGRES_TESTE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.12"
+
+  - script: docker run -d --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16-alpine
+    displayName: Subir PostgreSQL de teste
+
+  - script: pip install -r requirements-dev.txt
+    displayName: Instalar dependências
+
+  - script: |
+      ruff check .
+      ruff format --check .
+    displayName: Padrão de código (ruff)
+
+  - script: |
+      for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 2; done
+      pytest
+    displayName: Testes

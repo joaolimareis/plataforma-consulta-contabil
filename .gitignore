@@ -1,0 +1,17 @@
+# Segredos e configuração da instituição (nunca vão para o Git)
+.env
+.streamlit/secrets.toml
+config/instituicao.toml
+assets/logo.png
+
+# Gerados em execução
+registros/
+*.xlsx
+*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/

@@ -1,0 +1,12 @@
+# Sincronização diária com o Databricks.
+# Instalar com:  sudo crontab -e   (e colar UMA das linhas abaixo, trocando o caminho pela pasta do projeto)
+#
+# Confira o fuso do servidor com:  timedatectl
+# Tenta às 05h, 06h e 07h (horário de Brasília). Depois que uma tentativa dá certo,
+# as seguintes terminam na hora, sem ligar o Databricks.
+
+# SERVIDOR EM HORÁRIO DE BRASÍLIA
+0 5,6,7 * * * cd /caminho/para/plataforma && docker compose run --rm sincronizacao >> /var/log/plataforma-sync.log 2>&1
+
+# SERVIDOR EM UTC (05h, 06h e 07h de Brasília = 08h, 09h e 10h UTC)
+# 0 8,9,10 * * * cd /caminho/para/plataforma && docker compose run --rm sincronizacao >> /var/log/plataforma-sync.log 2>&1
