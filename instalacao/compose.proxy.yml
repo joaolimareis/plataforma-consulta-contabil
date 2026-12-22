@@ -1,0 +1,18 @@
+# Coloca a plataforma na rede Docker de um Nginx que já existe no servidor, com o nome
+# "plataforma-contabil" (o usado em instalacao/nginx/contabil.conf.exemplo).
+#
+# Para ligar, no .env:
+#   COMPOSE_FILE=docker-compose.yml:instalacao/compose.proxy.yml
+#   REDE_PROXY=nome_da_rede_do_nginx        (veja com: sudo docker network ls)
+#   PORTA_PLATAFORMA=127.0.0.1:8501         (a porta 8501 passa a responder só dentro do servidor)
+services:
+  plataforma:
+    networks:
+      default:
+      proxy:
+        aliases: [plataforma-contabil]
+
+networks:
+  proxy:
+    external: true
+    name: ${REDE_PROXY:?Defina REDE_PROXY no .env}

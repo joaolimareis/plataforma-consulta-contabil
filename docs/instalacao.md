@@ -107,5 +107,21 @@ Mesmo com a conta Microsoft válida, a pessoa só entra se estiver cadastrada e 
 
 ## 9. Acesso à rede
 
-A plataforma escuta na porta `8501`. Para publicar com um nome, veja `instalacao/nginx-plataforma.conf`.
+A plataforma escuta na porta `8501`.
+
+### Publicar com nome e HTTPS num Nginx que já existe
+
+Quando o servidor já tem um Nginx em Docker atendendo as portas 80/443 (de outro sistema):
+
+1. Esse Nginx precisa carregar uma pasta de sites extras: `include /etc/nginx/sites-extra/*.conf;`
+   na configuração dele e a pasta do servidor ligada a ela (ex.: `/opt/nginx-extra:/etc/nginx/sites-extra:ro`).
+2. Copie `instalacao/nginx/contabil.conf.exemplo` para essa pasta, trocando o nome e o certificado.
+3. No `.env` da plataforma: `COMPOSE_FILE`, `REDE_PROXY` e `PORTA_PLATAFORMA` (veja
+   `instalacao/compose.proxy.yml`) e `sudo docker compose up -d`.
+4. `sudo docker exec NOME_DO_NGINX nginx -t` e, se passar, `sudo docker exec NOME_DO_NGINX nginx -s reload`
+   (recarrega sem derrubar os outros sites).
+5. Login Microsoft: `MS_REDIRECT_URI=https://NOME/oauth2callback`.
+
+O site da plataforma usa o DNS interno do Docker a cada pedido: com a plataforma desligada, o Nginx
+continua subindo e os outros sites não são afetados. 
 O banco só aceita conexões de dentro do servidor (`127.0.0.1:5433`).

@@ -1,0 +1,49 @@
+# Publica a plataforma num Nginx que JÁ EXISTE no servidor (ex.: o de outro sistema),
+# em HTTPS, com um nome próprio. O Nginx precisa incluir este arquivo, por exemplo com
+#   include /etc/nginx/sites-extra/*.conf;
+# e estar na mesma rede Docker da plataforma (veja instalacao/compose.proxy.yml).
+#
+# Troque: contabil.instituicao.edu.br, certificado.crt e certificado.key.
+
+map $http_upgrade $plataforma_conexao {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name contabil.instituicao.edu.br;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name contabil.instituicao.edu.br;
+
+    ssl_certificate     /etc/nginx/certs/certificado.crt;
+    ssl_certificate_key /etc/nginx/certs/certificado.key;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Endereço resolvido a cada pedido (DNS interno do Docker): se a plataforma estiver
+    # desligada, o Nginx continua subindo normalmente e só este site fica fora do ar.
+    resolver 127.0.0.11 valid=30s ipv6=off;
+    set $plataforma http://plataforma-contabil:8501;
+
+    location / {
+        proxy_pass $plataforma;
+        proxy_http_version 1.1;
+        # O Streamlit usa WebSocket
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $plataforma_conexao;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+        proxy_buffering off;
+    }
+}

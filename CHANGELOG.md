@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.12.0] - 2026-12-22
+
+Publicação com nome e HTTPS.
+
+### Adicionado
+- `instalacao/nginx/contabil.conf.exemplo`: site da plataforma para um Nginx que já existe no servidor
+  (HTTPS, WebSocket, e o Nginx continua subindo mesmo com a plataforma desligada).
+- `instalacao/compose.proxy.yml`: coloca a plataforma na rede Docker desse Nginx (ligado pelo `.env`).
+
+### Removido
+- `instalacao/nginx-plataforma.conf` (substituído pelos arquivos acima).
+
 ## [0.11.0] - 2026-12-22
 
 Atualização automática sem usuário de serviço.
