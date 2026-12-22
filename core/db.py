@@ -132,6 +132,15 @@ def ultima_atualizacao() -> pd.DataFrame:
         return pd.DataFrame()
 
 
+def versao_dados():
+    """Momento da última carga que deu certo, sem cache (a TV usa para saber se chegaram dados novos)."""
+    try:
+        with engine().connect() as conn:
+            return conn.execute(text("SELECT MAX(copiado_em) FROM plataforma.log_copia WHERE status = 'OK'")).scalar()
+    except Exception:
+        return None
+
+
 def falha_recente() -> dict | None:
     """Última tentativa de sincronização, se ela falhou depois da última que deu certo."""
     try:

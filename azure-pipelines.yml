@@ -25,6 +25,9 @@ steps:
       ruff format --check .
     displayName: Padrão de código (ruff)
 
+  - script: sh scripts/auditar_dependencias.sh
+    displayName: Vulnerabilidades conhecidas nas bibliotecas (pip-audit)
+
   - script: |
       for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 2; done
       pytest

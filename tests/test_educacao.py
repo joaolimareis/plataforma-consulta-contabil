@@ -35,8 +35,8 @@ def test_pseudonimo_estavel_e_sem_o_original():
 
 
 def test_filtro_de_escolas_so_aceita_codigos_simples():
-    sql = educacao.filtro_escolas("cat.`sch`", ["5124", "5112", "1' OR '1'='1"])
-    assert "contabil_cod = '5124' OR contabil_cod LIKE '5124|%'" in sql
+    sql = educacao.filtro_escolas("cat.`sch`", ["1001", "1002", "1' OR '1'='1"])
+    assert "contabil_cod = '1001' OR contabil_cod LIKE '1001|%'" in sql
     assert "OR '1'='1" not in sql
     assert educacao.filtro_escolas("cat.`sch`", []).endswith("WHERE 1 = 0")
 

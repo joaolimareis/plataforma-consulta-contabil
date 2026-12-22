@@ -264,13 +264,48 @@ def eh_admin() -> bool:
 # ---------------------------------------------------------------------------
 _CSS_LOGIN = """
 <style>
-[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none; }
-.login-marca { text-align: center; margin: 7vh 0 1.2rem 0; }
-.login-marca .s { font-size: 1.9rem; font-weight: 700; color: #17324D; letter-spacing: .02em; }
-.login-marca .n { color: #5D6B78; font-size: .95rem; margin-top: .2rem; }
-.login-ou { text-align: center; color: #5D6B78; font-size: .8rem; margin: .6rem 0; }
+[data-testid="stMainBlockContainer"] { padding-top: 5rem; }
+.login-painel {
+    position: relative; overflow: hidden; background: #0A1F44; color: #fff; border-radius: 16px;
+    padding: 3rem 2.75rem; min-height: 32rem; display: flex; flex-direction: column; justify-content: center;
+}
+.login-painel svg.fundo { position: absolute; right: -150px; bottom: -110px; }
+.login-painel h1 { position: relative; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 2.4rem;
+                   line-height: 1.12; font-weight: 700; color: #fff; margin: 0 0 1rem; padding: 0; }
+.login-painel p { position: relative; color: #C9D6F2; font-size: 1rem; line-height: 1.6; margin: 0 0 1.2rem; }
+.login-painel ul { position: relative; list-style: none; padding: 0; margin: 0; color: #E4ECFB; font-size: .92rem; }
+.login-painel li { margin: .45rem 0; }
+.login-painel li::before { content: "✓"; color: #2BC48A; font-weight: 700; margin-right: .6rem; }
+.login-titulo { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 1.6rem; font-weight: 600;
+                color: #14213D; margin: 0 0 .2rem; }
+.login-sub { color: #5B6B85; font-size: .9rem; margin: 0 0 .8rem; }
+.login-ou { text-align: center; color: #5B6B85; font-size: .82rem; margin: .7rem 0; }
+.login-rodape { color: #5B6B85; font-size: .82rem; margin-top: .6rem; }
 </style>
 """
+
+_FUNDO_LOGIN = (
+    '<svg class="fundo" width="520" height="520" viewBox="0 0 560 560" aria-hidden="true">'
+    '<g fill="none" stroke="#1B3A73" stroke-width="2"><path d="M280 40l170 98v196l-170 98-170-98V138z"/>'
+    '<path d="M280 120l100 58v116l-100 58-100-58V178z"/></g><path d="M280 200l32 18v38l-32 18-32-18v-38z" '
+    'fill="#1652F0"/></svg>'
+)
+
+
+def _painel_login():
+    """Painel azul-marinho à esquerda da tela de entrada."""
+    import html as _html
+
+    entidades = ", ".join(config.ENTIDADES_PERMITIDAS) or "configuradas"
+    st.markdown(
+        f'<div class="login-painel">{_FUNDO_LOGIN}'
+        f"<h1>Os números da {_html.escape(config.SIGLA)}, prontos para consultar.</h1>"
+        f"<p>Balancete, razão, orçamento e o assistente de consultas, com os dados do "
+        f"{_html.escape(config.SISTEMA_ORIGEM)} copiados toda madrugada.</p>"
+        f"<ul><li>Entidades {_html.escape(entidades)}</li><li>Exportação em Excel e PDF</li>"
+        f"<li>Acesso só para pessoas cadastradas</li></ul></div>",
+        unsafe_allow_html=True,
+    )
 
 
 def exigir_login():
@@ -308,10 +343,12 @@ def exigir_login():
 
 def _tela(erro_microsoft: str | None = None):
     st.markdown(_CSS_LOGIN, unsafe_allow_html=True)
-    _, meio, _ = st.columns([1, 1.2, 1])
+    esquerda, _, meio, _ = st.columns([1.15, 0.12, 0.9, 0.15], vertical_alignment="center")
+    with esquerda:
+        _painel_login()
     with meio:
         st.markdown(
-            f'<div class="login-marca"><div class="s">{config.SIGLA}</div><div class="n">{config.SISTEMA}</div></div>',
+            '<div class="login-titulo">Entrar</div><div class="login-sub">Use a sua conta da instituição.</div>',
             unsafe_allow_html=True,
         )
         if not acesso_configurado():
@@ -334,7 +371,7 @@ def _tela(erro_microsoft: str | None = None):
                         args=("microsoft",),
                     )
                 if config.LOGIN_SENHA:
-                    st.markdown('<div class="login-ou">ou entre com e-mail e senha</div>', unsafe_allow_html=True)
+                    st.markdown('<div class="login-ou">ou com e-mail e senha</div>', unsafe_allow_html=True)
             if config.LOGIN_SENHA:
                 with st.form("login_senha", border=False):
                     email = st.text_input(
@@ -350,7 +387,10 @@ def _tela(erro_microsoft: str | None = None):
                         _iniciar_sessao(u, "senha")
                         st.rerun()
                     st.error(erro)
-        st.caption("Acesso restrito. Para solicitar acesso, fale com o administrador da plataforma.")
+        st.markdown(
+            '<div class="login-rodape">Ainda não tem acesso? Peça ao administrador da plataforma.</div>',
+            unsafe_allow_html=True,
+        )
 
 
 def _exigir_troca_de_senha():
@@ -358,12 +398,11 @@ def _exigir_troca_de_senha():
     if not u.get("trocar_senha"):
         return
     st.markdown(_CSS_LOGIN, unsafe_allow_html=True)
-    _, meio, _ = st.columns([1, 1.2, 1])
+    esquerda, _, meio, _ = st.columns([1.15, 0.12, 0.9, 0.15], vertical_alignment="center")
+    with esquerda:
+        _painel_login()
     with meio:
-        st.markdown(
-            f'<div class="login-marca"><div class="s">{config.SIGLA}</div><div class="n">Defina sua senha</div></div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="login-titulo">Defina sua senha</div>', unsafe_allow_html=True)
         with st.container(border=True):
             st.write(f"Olá, {u['nome']}. Você entrou com uma senha temporária. Escolha uma senha nova para continuar.")
             with st.form("trocar_senha", border=False):

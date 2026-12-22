@@ -89,15 +89,23 @@ valores = ["saldo_anterior", "debitos", "creditos", "saldo_acumulado"]
 if ocultar_zeradas and not df.empty:
     df = df[(df[valores].fillna(0).abs() >= 0.005).any(axis=1)]
 
+NOTAS = """
+- **Saldo anterior**: soma de todos os lançamentos da conta até o fim do mês anterior ao de referência.
+- **Débitos do mês** e **Créditos do mês**: lançamentos do mês de referência; créditos aparecem negativos.
+- **Saldo atual** = saldo anterior + débitos + créditos.
+- Saldo **legal** usa os lançamentos oficiais; o saldo **gerencial** inclui os ajustes gerenciais.
+- Contas de natureza credora (receitas, passivo) ficam negativas: é a convenção do plano de contas.
+"""
 filtros.mostrar_resumo(flt)
 ui.totais(
     [
         ("Saldo anterior", df["saldo_anterior"].sum(), "moeda"),
         ("Débitos do mês", df["debitos"].sum(), "moeda"),
         ("Créditos do mês", df["creditos"].sum(), "moeda"),
-        ("Saldo atual", df["saldo_acumulado"].sum(), "moeda"),
+        ("Saldo atual", df["saldo_acumulado"].sum(), "moeda", None, "Saldo anterior + débitos + créditos."),
     ]
 )
+ui.como_calculado(NOTAS)
 
 if df.empty:
     st.info("Nenhuma conta com saldo para os filtros escolhidos.")
@@ -121,4 +129,5 @@ exportar.botoes(
     f"balancete_{entidade}_{ano}_{mes:02d}_{base.lower()}",
     resumo,
     valores,
+    notas=NOTAS,
 )

@@ -144,3 +144,65 @@ def test_falha_de_login_fica_registrada(banco_exemplo, banco_vazio, monkeypatch)
         sincronizar.main(forcar=True, conectar_origem=vencido)
     with psycopg.connect(banco_vazio) as c:
         assert c.execute("SELECT status FROM plataforma.log_copia").fetchone()[0] == "LOGIN_VENCIDO"
+
+
+# --- Conexão com a origem: sempre fechada, sem consultas desnecessárias ---------------------
+class _Cursor:
+    def __init__(self):
+        self.fechado = False
+
+    def execute(self, *_):
+        pass
+
+    def close(self):
+        self.fechado = True
+
+
+class _Conexao:
+    def __init__(self):
+        self.fechada = False
+        self.cursores = []
+
+    def cursor(self):
+        c = _Cursor()
+        self.cursores.append(c)
+        return c
+
+    def close(self):
+        self.fechada = True
+
+
+def test_conexao_fecha_mesmo_quando_a_carga_falha(caplog):
+    conexao = _Conexao()
+    caplog.set_level("INFO")
+    with pytest.raises(RuntimeError), sincronizar.sessao_origem(lambda: conexao) as novo_cursor:
+        cur = novo_cursor()
+        cur.execute("SELECT 1")
+        novo_cursor().execute("SELECT 2")
+        raise RuntimeError("falhou no meio")
+    assert conexao.fechada
+    assert all(c.fechado for c in conexao.cursores)
+    assert "fechada: 2 consultas" in caplog.text
+
+
+def test_segunda_tentativa_do_dia_nem_conecta(banco_exemplo, banco_vazio, monkeypatch):
+    monkeypatch.setenv("POSTGRES_URL_SYNC", banco_vazio)
+    conexao = ConexaoFalsa(banco_exemplo)
+    sincronizar.main(forcar=True, conectar_origem=lambda: conexao)
+    assert conexao.fechada
+
+    def nao_pode_conectar():
+        raise AssertionError("conectou no Databricks sem necessidade")
+
+    sincronizar.main(conectar_origem=nao_pode_conectar)  # cron das 06h e 07h
+
+
+def test_carga_em_andamento_impede_outra(banco_vazio, monkeypatch):
+    monkeypatch.setenv("POSTGRES_URL_SYNC", banco_vazio)
+
+    def nao_pode_conectar():
+        raise AssertionError("duas cargas ao mesmo tempo")
+
+    with psycopg.connect(banco_vazio) as outra:
+        outra.execute("SELECT pg_advisory_lock(%s)", (sincronizar.TRAVA,))
+        sincronizar.main(forcar=True, conectar_origem=nao_pode_conectar)

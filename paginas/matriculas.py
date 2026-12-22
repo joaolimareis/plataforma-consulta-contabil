@@ -110,15 +110,24 @@ atual = anos.set_index("id").loc[periodo]
 
 matr, meta, meta_fe = int(atual["matriculados"]), atual["meta"], atual["meta_de_fe"]
 tem_meta = not filtrado and pd.notna(meta) and meta > 0
-itens = [("Matriculados", matr, "inteiro")]
+NOTAS = """
+- **Matriculados**: alunos diferentes com situação Matriculado ou Finalizado no ano letivo (cada aluno conta uma vez).
+- **Meta** e **meta de fé**: cadastradas no sistema escolar para o ano letivo da escola.
+- **Da meta** = matriculados ÷ meta × 100. **Faltam para a meta** = meta − matriculados.
+- **Reservas de vaga**: alunos com reserva ainda não convertida em matrícula.
+- **Saídas no ano**: transferências, cancelamentos e desistências registrados no ano letivo.
+- Nenhum dado pessoal de aluno é copiado: só contagens.
+"""
+itens = [("Matriculados", matr, "inteiro", None, "Alunos diferentes com situação Matriculado ou Finalizado.")]
 if tem_meta:
     itens += [
         ("Meta", meta, "inteiro"),
-        ("Da meta", atual["pct_meta"], "pct"),
+        ("Da meta", atual["pct_meta"], "pct", None, "Matriculados ÷ meta × 100."),
         ("Faltam para a meta", max(int(meta) - matr, 0), "inteiro"),
     ]
 itens += [("Reservas de vaga", atual["reservas"], "inteiro"), ("Saídas no ano", atual["saidas"], "inteiro")]
 ui.totais(itens)
+ui.como_calculado(NOTAS)
 if filtrado:
     st.caption("Com série ou turno filtrados, a comparação com a meta (que é da escola inteira) não é mostrada.")
 
@@ -180,6 +189,8 @@ exportar.botoes(
     filtros_txt,
     percentuais=["da_meta_%"] if not filtrado else (),
     chave="mat_anos",
+    notas=NOTAS,
+    inteiros=["matriculados", "meta", "meta_de_fe", "reservas", "saidas"],
 )
 
 # --- Por série ---------------------------------------------------------------------

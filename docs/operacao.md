@@ -51,6 +51,43 @@ cd ~/plataforma-aasi && sh scripts/entrar_databricks.sh
 
 Para ver como foram as últimas cargas: `tail -50 /var/log/plataforma-sync.log`.
 
+Cada carga registra no log a abertura e o fechamento da conexão com o Databricks e quantas consultas fez:
+
+```
+Conexão com o Databricks aberta.
+...
+Conexão com o Databricks fechada: 45 consultas em 640s.
+```
+
+As tentativas das 06h e 07h, quando a das 05h deu certo, registram só `Já sincronizado hoje. Nada a fazer.`,
+sem conectar no Databricks. Para conferir que nenhuma carga ficou rodando: `sudo docker ps -a | grep sincronizacao`
+(não deve aparecer nada).
+
+### Botão "Buscar dados novos"
+
+Os administradores podem pedir uma carga pela barra do topo. O pedido fica na tabela `acesso.pedidos_carga` e o
+cron (a cada 5 minutos, `scripts/atender_pedidos.sh`) roda a carga. Regras: um pedido por vez e no máximo um a
+cada 2 horas. Pedidos recentes:
+
+```bash
+./scripts/psql.sh -c "SELECT * FROM acesso.pedidos_carga ORDER BY id DESC LIMIT 10"
+```
+
+## Modo TV
+
+Na TV, entre com um usuário de **leitura**, abra o menu com as iniciais (canto superior direito) e ligue
+**Modo TV**. A tela esconde o menu, aumenta as letras e recarrega sozinha quando chegam dados novos; dá para
+alternar entre Resumo do ano, Matrículas e Inadimplência. O login vale por até 10 horas; depois disso, é
+preciso entrar de novo.
+
+## Erros nas telas
+
+Quando uma tela falha, aparece um código (ex.: `A1B2C3D4`). O detalhe fica em `registros/erros.log`:
+
+```bash
+grep -A30 A1B2C3D4 registros/erros.log
+```
+
 ## Usuários
 
 Cadastro, perfis, desbloqueio e senhas temporárias ficam na tela **Usuários** (só administradores).
@@ -67,6 +104,12 @@ migrações novas, rode cada uma uma vez:
 
 ```bash
 ./scripts/psql.sh < scripts/migracoes/0002_renomear_coluna_log.sql
+```
+
+A 0004 (versão 0.14.0) cria a fila do botão "Buscar dados novos":
+
+```bash
+./scripts/psql.sh < scripts/migracoes/0004_pedidos_de_carga.sql
 ```
 
 A 0003 recebe a senha do usuário de acesso:

@@ -60,14 +60,22 @@ mensal = db.consultar(
 ).fillna(0)
 mensal["resultado"] = mensal["receitas"] - mensal["despesas"]
 
+NOTAS = """
+- **Receitas**: soma dos lançamentos nas contas do grupo 3, com o sinal invertido (crédito vira positivo).
+- **Despesas**: soma dos lançamentos nas contas do grupo 4 (débito positivo).
+- **Resultado**: receitas menos despesas. Negativo (em laranja) quando as despesas são maiores.
+- **Lançamentos**: quantidade de linhas de lançamento contábil no período e nos filtros escolhidos.
+- Os valores vêm dos lançamentos copiados do sistema contábil; lançamentos feitos hoje aparecem amanhã.
+"""
 ui.totais(
     [
-        ("Receitas", mensal["receitas"].sum(), "moeda"),
-        ("Despesas", mensal["despesas"].sum(), "moeda"),
-        ("Resultado", mensal["resultado"].sum(), "moeda"),
+        ("Receitas", mensal["receitas"].sum(), "moeda", None, "Lançamentos do grupo 3, com sinal invertido."),
+        ("Despesas", mensal["despesas"].sum(), "moeda", None, "Lançamentos do grupo 4."),
+        ("Resultado", mensal["resultado"].sum(), "moeda", None, "Receitas menos despesas."),
         ("Lançamentos", mensal["lancamentos"].sum(), "inteiro"),
     ]
 )
+ui.como_calculado(NOTAS)
 
 # --- Evolução mensal --------------------------------------------------------
 ui.secao("Receitas e despesas por mês")
@@ -121,6 +129,7 @@ with st.expander("Ver tabela mensal"):
         resumo_filtros,
         vals_m,
         chave="mensal",
+        notas=NOTAS,
     )
 
 # --- Por departamento ------------------------------------------------------------
@@ -146,6 +155,7 @@ exportar.botoes(
     resumo_filtros,
     ["receitas", "despesas", "resultado"],
     chave="dep",
+    notas=NOTAS,
 )
 
 # --- Por conta -------------------------------------------------------------------
@@ -171,4 +181,5 @@ exportar.botoes(
     resumo_filtros,
     ["valor"],
     chave="conta",
+    notas=NOTAS,
 )

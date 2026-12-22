@@ -14,3 +14,7 @@
 
 # SERVIDOR EM UTC (05h, 06h e 07h de Brasília = 08h, 09h e 10h UTC)
 # 0 8,9,10 * * * cd /caminho/para/plataforma && docker compose run --rm sincronizacao >> /var/log/plataforma-sync.log 2>&1
+
+# Botão "Buscar dados novos" (administradores): confere a cada 5 minutos se há pedido.
+# Use o mesmo caminho da linha acima.
+*/5 * * * * /bin/sh /caminho/para/plataforma/scripts/atender_pedidos.sh >> /var/log/plataforma-sync.log 2>&1

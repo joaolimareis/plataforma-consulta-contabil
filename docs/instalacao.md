@@ -73,7 +73,8 @@ Só as tabelas e colunas listadas em `core/educacao.py` são copiadas, e só das
 ## 5. Agendar
 
 Veja `instalacao/crontab.txt` (05h, 06h e 07h; confira o fuso com `timedatectl`). O registro de cada
-carga fica em `/var/log/plataforma-sync.log`.
+carga fica em `/var/log/plataforma-sync.log`. A linha `*/5` atende o botão "Buscar dados novos": só consulta o
+banco local e roda a carga quando há pedido pendente.
 
 ## 6. Assistente com IA (opcional)
 

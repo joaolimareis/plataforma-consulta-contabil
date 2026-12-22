@@ -54,6 +54,12 @@ df = db.consultar(
     {"e": entidade, "ini": inicio, "fim": fim, "lim": LIMITE, **flt.params},
 )
 
+NOTAS = """
+- Cada linha é um lançamento contábil (item do lote) da entidade no período.
+- **Débitos** e **Créditos** separam o valor pelo sentido; créditos aparecem negativos.
+- **Lotes**: combinações distintas de tipo e número de lote.
+- A consulta traz no máximo 50.000 lançamentos; acima disso, use mais filtros.
+"""
 filtros.mostrar_resumo(flt)
 ui.totais(
     [
@@ -84,4 +90,5 @@ exportar.botoes(
     f"razao_{entidade}_{inicio:%Y%m%d}_{fim:%Y%m%d}",
     resumo,
     ["valor", "debito", "credito"],
+    notas=NOTAS,
 )

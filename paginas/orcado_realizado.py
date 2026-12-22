@@ -114,20 +114,28 @@ for g, nome in (("Receita", "Receitas"), ("Despesa", "Despesas")):
         itens += [
             (f"{nome} orçadas", o, "moeda"),
             (f"{nome} realizadas", r, "moeda"),
-            (f"Execução {nome.lower()}", e, "pct"),
+            (f"Execução {nome.lower()}", e, "pct", None, "Realizado ÷ orçado × 100."),
         ]
+NOTAS = """
+- **Orçado**: soma do orçamento das contas de receita e despesa, de janeiro até o mês escolhido.
+- **Realizado**: soma dos lançamentos das mesmas contas no mesmo período (saldo legal ou gerencial).
+- **Execução** = realizado ÷ orçado × 100. Acima de 100% nas despesas indica gasto maior que o previsto.
+- **Diferença** = realizado − orçado.
+- Valores em sentido natural: receitas e despesas positivas; contas redutoras (descontos, bolsas) negativas.
+"""
 filtros.mostrar_resumo(flt)
 if len(itens) == 6:
     ui.totais(itens[:3])
     ui.totais(itens[3:])
 else:
     ui.totais(itens)
+ui.como_calculado(NOTAS)
 
 # --- Evolução mensal -----------------------------------------------------------------
 ui.secao("Evolução mensal")
 mensal = df.groupby(["mes", "grupo"], as_index=False)[["orcado", "realizado"]].sum()
 fig = go.Figure()
-cores = {"Receita": ("#9CB6CF", ui.AZUL), "Despesa": ("#C9CFD6", "#5D6B78")}
+cores = {"Receita": (ui.CINZA_SERIE, ui.AZUL), "Despesa": ("#C9D2E0", ui.MARINHO)}
 for g in ("Receita", "Despesa"):
     m = mensal[mensal["grupo"] == g].sort_values("mes")
     if m.empty:
@@ -186,4 +194,5 @@ exportar.botoes(
     resumo,
     ["orcado", "realizado", "diferenca"],
     ["execucao"],
+    notas=NOTAS,
 )

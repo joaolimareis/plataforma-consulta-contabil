@@ -94,14 +94,22 @@ def pct(aberto, total):
 
 doano = base[base["ano"] == ano]
 tot = doano[["a_receber", "recebido", "em_aberto"]].sum()
+NOTAS = """
+- **A receber**: valor das parcelas com vencimento no ano, já com descontos, multa e juros.
+- **Recebido**: valor pago dessas parcelas até a data da posição.
+- **Em aberto** = a receber − recebido (só parcelas já vencidas).
+- **Inadimplência** = em aberto ÷ a receber × 100.
+- Nenhum dado pessoal de aluno ou responsável é copiado: só valores somados.
+"""
 ui.totais(
     [
         (f"A receber em {ano}", tot["a_receber"], "moeda"),
         ("Recebido", tot["recebido"], "moeda"),
         ("Em aberto", tot["em_aberto"], "moeda"),
-        ("Inadimplência", pct(tot["em_aberto"], tot["a_receber"]), "pct"),
+        ("Inadimplência", pct(tot["em_aberto"], tot["a_receber"]), "pct", None, "Em aberto ÷ a receber × 100."),
     ]
 )
+ui.como_calculado(NOTAS)
 st.caption(f"Posição em {posicao:%d/%m/%Y}. Em aberto = a receber menos recebido, já com descontos, multa e juros.")
 
 # --- Por ano -------------------------------------------------------------------
@@ -143,6 +151,7 @@ exportar.botoes(
     vals,
     ["inadimplencia_%"],
     chave="inad_tipo",
+    notas=NOTAS,
 )
 
 # --- Evolução (posições guardadas dia a dia) ----------------------------------------------

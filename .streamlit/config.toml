@@ -1,24 +1,71 @@
 [theme]
 base = "light"
-primaryColor = "#1F5F8B"
-backgroundColor = "#F2F4F6"
+primaryColor = "#1652F0"
+backgroundColor = "#F3F6FB"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1F2A35"
-borderColor = "#D3D9DF"
-baseRadius = "small"
+textColor = "#14213D"
+borderColor = "#E1E7F0"
+linkColor = "#1652F0"
+baseRadius = "medium"
 showWidgetBorder = true
+font = "Inter, 'Segoe UI', Arial, sans-serif"
+headingFont = "'Space Grotesk', Inter, 'Segoe UI', Arial, sans-serif"
+codeFont = "Consolas, 'Courier New', monospace"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+
+# Fontes servidas pela própria plataforma (pasta static/fontes): a TV e os computadores
+# não precisam acessar o Google para carregar as letras.
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fontes/inter-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fontes/inter-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fontes/inter-latin-600-normal.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fontes/inter-latin-700-normal.woff2"
+weight = 700
+
+[[theme.fontFaces]]
+family = "Space Grotesk"
+url = "app/static/fontes/space-grotesk-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Space Grotesk"
+url = "app/static/fontes/space-grotesk-latin-600-normal.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Space Grotesk"
+url = "app/static/fontes/space-grotesk-latin-700-normal.woff2"
+weight = 700
 
 [theme.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F2F4F6"
+secondaryBackgroundColor = "#F3F6FB"
 
 [server]
 headless = true
 runOnSave = false
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
+# Endereço mostrado no log ao iniciar. Com ele preenchido, o Streamlit não consulta um site
+# externo (checkip.amazonaws.com) para descobrir o IP público: a plataforma não sai para a internet.
+serverAddress = "localhost"
 
 [client]
-toolbarMode = "viewer"
+toolbarMode = "minimal"
 showErrorDetails = false
+showSidebarNavigation = false

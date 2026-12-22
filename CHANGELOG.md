@@ -2,6 +2,40 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.14.0] - 2026-12-22
+
+Visual novo, pronto para ficar na TV do escritório, e carga mais controlada.
+
+### Adicionado
+- Visual "azul tecnológico" em todas as telas: menu no topo, faixa azul com o título, cartões de totais,
+  fontes Inter e Space Grotesk (servidas pela própria plataforma, sem buscar nada na internet), gráficos e
+  tabelas com a nova paleta.
+- Ícone próprio na aba do navegador e logotipo com a sigla; o nome "Streamlit" saiu do título e do menu.
+- Barra de status em todas as telas: quando o sistema contábil fechou e quando os dados foram copiados
+  (dia e hora), com ponto verde/amarelo, e botão **Atualizar tela**.
+- Botão **Buscar dados novos** (só administradores): pede uma carga ao servidor, que atende em até 5 minutos
+  (`scripts/atender_pedidos.sh`, cron a cada 5 min). Um pedido por vez e no máximo um a cada 2 horas.
+  Tabela `acesso.pedidos_carga` (migração 0004).
+- **Modo TV** (menu da conta): esconde o menu, aumenta as letras, recarrega sozinho quando chegam dados novos e
+  pode alternar entre Resumo do ano, Matrículas e Inadimplência a cada 1 a 10 minutos.
+- "Como estes números são calculados" nas telas de Resumo, Balancete, Razão, Orçado x realizado, Matrículas e
+  Inadimplência, e "como é calculado" nos cartões de totais.
+- Excel e PDF: aba/seção **Notas** com a explicação dos cálculos, "Página X de Y", números inteiros com separador
+  de milhar, data dos dados igual à da tela e ícone da plataforma quando não há logotipo da instituição.
+- Erro numa tela não derruba a plataforma: mostra um código (registrado em `registros/erros.log`) e, para
+  administradores, os detalhes técnicos.
+- Auditoria automática de vulnerabilidades das bibliotecas (`scripts/auditar_dependencias.sh`, pip-audit) nos
+  pipelines do Azure e do GitHub: falha conhecida quebra o build.
+- Log de cada carga mostra quando a conexão com o Databricks abriu, quando fechou e quantas consultas fez.
+
+### Alterado
+- Conexão com o Databricks: uma por carga, sempre fechada no fim (também os cursores), mesmo com erro.
+- Trava no banco impede duas cargas ao mesmo tempo (madrugada, botão ou manual).
+- Versões mínimas das bibliotecas fixadas nas versões testadas e auditadas, com teto na próxima versão principal.
+- Streamlit não consulta mais um site externo para descobrir o IP público ao iniciar (`browser.serverAddress`).
+- Tela de entrada no novo formato (painel azul-marinho e cartão de login).
+- Logs das bibliotecas do Databricks só mostram erros (o log da carga ficou legível).
+
 ## [0.13.0] - 2026-12-22
 
 Educação básica: matrículas, metas, inadimplência e recebimentos.
