@@ -39,6 +39,18 @@ sudo docker compose up -d --build
 
 Leia antes o `CHANGELOG.md`: algumas versões pedem migrações ou variáveis novas no `.env`.
 
+## Atualização automática dos dados
+
+A carga roda de madrugada pelo cron (`instalacao/crontab.txt`). Se os administradores virem o aviso
+"o login salvo do Databricks venceu", alguém com acesso ao Databricks faz no servidor, com o túnel da
+porta 8020 aberto:
+
+```bash
+cd ~/plataforma-aasi && sh scripts/entrar_databricks.sh
+```
+
+Para ver como foram as últimas cargas: `tail -50 /var/log/plataforma-sync.log`.
+
 ## Usuários
 
 Cadastro, perfis, desbloqueio e senhas temporárias ficam na tela **Usuários** (só administradores).

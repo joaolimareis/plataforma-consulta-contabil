@@ -15,6 +15,7 @@ Uso:  python sincronizar.py            (normal: confere a atualização de hoje 
       python sincronizar.py --forcar   (sincroniza de qualquer jeito)
 """
 
+import json
 import logging
 import os
 import sys
@@ -89,8 +90,58 @@ def tipo_pg(tipo_databricks: str) -> str:
     return TIPOS.get(base, "text")
 
 
-def conectar_databricks():
-    """Conecta com usuário de serviço (OAuth: Client ID + Secret) ou, se houver, com token."""
+ARQUIVO_LOGIN = os.environ.get("DATABRICKS_ARQUIVO_LOGIN", "/app/credenciais/databricks_login.json")
+
+
+class LoginVencido(RuntimeError):
+    """O login salvo não pôde ser renovado: alguém precisa entrar de novo pelo navegador."""
+
+
+def _arquivo_login(interativo: bool):
+    """Guarda o login do navegador (token de renovação) num arquivo legível só pelo dono."""
+    from databricks.sql.experimental.oauth_persistence import OAuthPersistence, OAuthToken
+
+    class ArquivoLogin(OAuthPersistence):
+        def persist(self, hostname, token):
+            caminho = Path(ARQUIVO_LOGIN)
+            caminho.parent.mkdir(parents=True, exist_ok=True)
+            temporario = caminho.with_suffix(".tmp")
+            fd = os.open(temporario, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                json.dump(
+                    {
+                        "hostname": hostname,
+                        "access_token": token.access_token,
+                        "refresh_token": token.refresh_token,
+                        "salvo_em": datetime.now(FUSO).isoformat(timespec="seconds"),
+                    },
+                    f,
+                )
+            os.replace(temporario, caminho)  # troca de uma vez: nunca fica um arquivo pela metade
+
+        def read(self, hostname):
+            try:
+                dados = json.loads(Path(ARQUIVO_LOGIN).read_text())
+                if dados["hostname"] != hostname:
+                    raise ValueError(f"o login salvo é de outro endereço ({dados['hostname']})")
+                return OAuthToken(dados["access_token"], dados["refresh_token"])
+            except Exception as e:
+                if interativo:
+                    return None  # vai pedir login pelo navegador
+                # Na carga agendada, nunca cair no login pelo navegador (ficaria esperando para sempre)
+                raise LoginVencido(f"Login salvo do Databricks ilegível: {e}") from e
+
+    return ArquivoLogin()
+
+
+def conectar_databricks(entrar: bool = False):
+    """Conecta ao Databricks. Ordem de preferência:
+
+    1. usuário de serviço (DATABRICKS_CLIENT_ID + DATABRICKS_CLIENT_SECRET);
+    2. token (DATABRICKS_TOKEN);
+    3. login de uma pessoa pelo navegador (--entrar), que fica salvo e é renovado
+       sozinho nas cargas seguintes, enquanto o Databricks aceitar a renovação.
+    """
     from databricks import sql
 
     host = os.environ["DATABRICKS_HOST"].replace("https://", "").strip("/")
@@ -100,16 +151,7 @@ def conectar_databricks():
     token = os.environ.get("DATABRICKS_TOKEN", "").strip()
     if token.startswith("dapixxxx"):  # texto de exemplo do .env.example
         token = ""
-    if os.environ.get("DATABRICKS_LOGIN_NAVEGADOR", "").strip().lower() == "sim":
-        # Login com a conta da pessoa (igual ao Power BI). Só para execução manual:
-        # o endereço de login aparece na tela e deve ser aberto no navegador.
-        return sql.connect(server_hostname=host, http_path=http_path, auth_type="databricks-oauth")
-    if not client_id and not token:
-        # Sem isso, a biblioteca tenta login pelo navegador e fica esperando para sempre.
-        raise RuntimeError(
-            "Faltam as credenciais do Databricks no .env: preencha DATABRICKS_CLIENT_ID e "
-            "DATABRICKS_CLIENT_SECRET (usuário de serviço) ou DATABRICKS_TOKEN."
-        )
+
     if client_id:
         from databricks.sdk.core import Config, oauth_service_principal
 
@@ -123,8 +165,38 @@ def conectar_databricks():
             )
 
         return sql.connect(server_hostname=host, http_path=http_path, credentials_provider=credenciais)
+    if token:
+        return sql.connect(server_hostname=host, http_path=http_path, access_token=token)
 
-    return sql.connect(server_hostname=host, http_path=http_path, access_token=token)
+    entrar = entrar or os.environ.get("DATABRICKS_LOGIN_NAVEGADOR", "").strip().lower() == "sim"
+    if entrar:
+        # O endereço de login aparece na tela e deve ser aberto no navegador (porta 8020 pelo túnel).
+        return sql.connect(
+            server_hostname=host,
+            http_path=http_path,
+            auth_type="databricks-oauth",
+            experimental_oauth_persistence=_arquivo_login(interativo=True),
+        )
+    if not Path(ARQUIVO_LOGIN).exists():
+        # Sem isso, a biblioteca tenta login pelo navegador e fica esperando para sempre.
+        raise LoginVencido(
+            "Nenhuma credencial do Databricks: preencha DATABRICKS_CLIENT_ID/SECRET no .env "
+            "ou faça o login uma vez com scripts/entrar_databricks.sh."
+        )
+    try:
+        return sql.connect(
+            server_hostname=host,
+            http_path=http_path,
+            auth_type="databricks-oauth",
+            experimental_oauth_persistence=_arquivo_login(interativo=False),
+        )
+    except LoginVencido:
+        raise
+    except Exception as e:
+        raise LoginVencido(
+            f"O login salvo do Databricks não pôde ser renovado ({str(e)[:300]}). "
+            "Faça o login de novo com scripts/entrar_databricks.sh."
+        ) from e
 
 
 def conectar_postgres():
@@ -267,7 +339,7 @@ def registrar(pg, origem_em, tabelas, linhas, segundos, status, erro=None):
     pg.commit()
 
 
-def main(forcar=False, conectar_origem=conectar_databricks):
+def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # Esconde as mensagens internas da biblioteca ("POST request... OK" a cada 5 segundos)
     for nome in ("databricks", "urllib3"):
@@ -285,7 +357,7 @@ def main(forcar=False, conectar_origem=conectar_databricks):
             cur.execute("SELECT to_regclass('plataforma.log_copia') IS NOT NULL")
             tem_log = cur.fetchone()[0]
             ja_feito = False
-            if tem_log and not forcar:
+            if tem_log and not forcar and not entrar:
                 cur.execute(
                     """SELECT EXISTS (SELECT 1 FROM plataforma.log_copia
                                WHERE status = 'OK' AND copiado_em::date = %s)""",
@@ -299,7 +371,7 @@ def main(forcar=False, conectar_origem=conectar_databricks):
             log.info("Já sincronizado hoje. Nada a fazer.")
             return
 
-        with conectar_origem() as db, db.cursor() as cur_db:
+        with conectar_origem(entrar=True) if entrar else conectar_origem() as db, db.cursor() as cur_db:
             origem_em = conferir_atualizacao(cur_db, forcar)
             dicionario = []
 
@@ -357,7 +429,8 @@ def main(forcar=False, conectar_origem=conectar_databricks):
         )
     except Exception as e:
         pg.rollback()
-        registrar(pg, origem_em, n_tabelas, n_linhas, time.time() - inicio, "ERRO", str(e)[:2000])
+        status = "LOGIN_VENCIDO" if isinstance(e, LoginVencido) else "ERRO"
+        registrar(pg, origem_em, n_tabelas, n_linhas, time.time() - inicio, status, str(e)[:2000])
         log.error("FALHOU: %s", e)
         raise
     finally:
@@ -366,6 +439,6 @@ def main(forcar=False, conectar_origem=conectar_databricks):
 
 if __name__ == "__main__":
     try:
-        main(forcar="--forcar" in sys.argv)
+        main(forcar="--forcar" in sys.argv, entrar="--entrar" in sys.argv)
     except Exception:
         sys.exit(1)

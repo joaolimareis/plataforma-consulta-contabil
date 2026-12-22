@@ -2,6 +2,20 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.11.0] - 2026-12-22
+
+Atualização automática sem usuário de serviço.
+
+### Adicionado
+- Login salvo do Databricks: `scripts/entrar_databricks.sh` faz o login pelo navegador uma vez e a
+  sincronização agendada renova o acesso sozinha. Fica em `credenciais/` (arquivo só do dono, fora do
+  Git e da imagem; só o container da sincronização enxerga).
+- A carga agendada nunca fica esperando login: sem login válido, ela para com status `LOGIN_VENCIDO`.
+- Aviso para administradores na plataforma quando a última atualização falhou ou o login venceu.
+
+### Alterado
+- Ordem das credenciais: usuário de serviço > token > login salvo.
+
 ## [0.10.0] - 2026-12-21
 
 Controle de acesso: só quem está cadastrado entra.

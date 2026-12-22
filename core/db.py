@@ -132,6 +132,21 @@ def ultima_atualizacao() -> pd.DataFrame:
         return pd.DataFrame()
 
 
+def falha_recente() -> dict | None:
+    """Última tentativa de sincronização, se ela falhou depois da última que deu certo."""
+    try:
+        df = consultar("""
+            SELECT copiado_em, status, erro
+            FROM plataforma.log_copia
+            WHERE copiado_em > COALESCE((SELECT max(copiado_em) FROM plataforma.log_copia WHERE status = 'OK'),
+                                        '-infinity')
+            ORDER BY copiado_em DESC LIMIT 1
+        """)
+    except Exception:
+        return None
+    return None if df.empty else df.iloc[0].to_dict()
+
+
 def dicionario() -> pd.DataFrame:
     try:
         return consultar("""

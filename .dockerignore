@@ -9,3 +9,6 @@ tests
 docs
 registros
 *.xlsx
+
+# Login salvo do Databricks: nunca vai para o Git nem para a imagem
+credenciais/

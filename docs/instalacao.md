@@ -41,17 +41,26 @@ sudo docker compose ps            # banco e plataforma: running/healthy
 sudo docker compose run --rm sincronizacao python sincronizacao/sincronizar.py --forcar
 ```
 
-Sem usuário de serviço, dá para sincronizar manualmente com o login pessoal (abre um endereço de login no
-navegador; a porta 8020 precisa chegar ao servidor, por exemplo com túnel SSH):
+Sem usuário de serviço, use o login de uma pessoa. A porta 8020 precisa chegar ao servidor
+(por exemplo, túnel SSH `8020 -> localhost:8020`):
 
 ```bash
-sudo docker compose run --rm -p 127.0.0.1:8020:8020 -e DATABRICKS_LOGIN_NAVEGADOR=sim -e DATABRICKS_TOKEN= \
-  sincronizacao python sincronizacao/sincronizar.py --forcar
+sh scripts/entrar_databricks.sh
 ```
+
+Abra no navegador o endereço `Opening https://...` que aparece na tela. O login fica salvo em
+`credenciais/` (só a sincronização enxerga; fora do Git e da imagem) e as cargas agendadas o renovam
+sozinhas. Quando o Databricks não aceitar mais a renovação, a carga para, os administradores veem um
+aviso na plataforma e basta rodar o script de novo.
+
+> O login salvo dá acesso a tudo o que aquela pessoa enxerga no Databricks. Prefira um usuário de
+> serviço (`DATABRICKS_CLIENT_ID`/`SECRET`) assim que houver um: ele tem preferência sobre o login salvo,
+> e depois disso a pasta `credenciais/` pode ser apagada.
 
 ## 5. Agendar
 
-Veja `instalacao/crontab.txt` (05h, 06h e 07h; confira o fuso com `timedatectl`).
+Veja `instalacao/crontab.txt` (05h, 06h e 07h; confira o fuso com `timedatectl`). O registro de cada
+carga fica em `/var/log/plataforma-sync.log`.
 
 ## 6. Assistente com IA (opcional)
 

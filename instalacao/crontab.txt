@@ -4,6 +4,10 @@
 # Confira o fuso do servidor com:  timedatectl
 # Tenta às 05h, 06h e 07h (horário de Brasília). Depois que uma tentativa dá certo,
 # as seguintes terminam na hora, sem ligar o Databricks.
+#
+# Funciona com usuário de serviço (DATABRICKS_CLIENT_ID no .env) ou com o login salvo
+# por scripts/entrar_databricks.sh. Se o login salvo vencer, a carga para e a plataforma
+# mostra um aviso aos administradores.
 
 # SERVIDOR EM HORÁRIO DE BRASÍLIA
 0 5,6,7 * * * cd /caminho/para/plataforma && docker compose run --rm sincronizacao >> /var/log/plataforma-sync.log 2>&1

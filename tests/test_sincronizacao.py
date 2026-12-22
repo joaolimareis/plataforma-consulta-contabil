@@ -59,3 +59,88 @@ def test_migra_coluna_antiga_do_registro(banco_exemplo, banco_vazio, monkeypatch
     monkeypatch.setenv("POSTGRES_URL_SYNC", banco_vazio)
     sincronizar.main(forcar=True, conectar_origem=lambda: ConexaoFalsa(banco_exemplo))
     assert _um(banco_vazio, "SELECT origem_atualizado_em IS NOT NULL FROM plataforma.log_copia")
+
+
+# ---------------------------------------------------------------------------
+# Login salvo (sem Databricks de verdade)
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def sem_credenciais(monkeypatch, tmp_path):
+    for var in ("DATABRICKS_CLIENT_ID", "DATABRICKS_TOKEN", "DATABRICKS_LOGIN_NAVEGADOR"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("DATABRICKS_HOST", "exemplo.azuredatabricks.net")
+    monkeypatch.setenv("DATABRICKS_HTTP_PATH", "/sql/1.0/warehouses/x")
+    monkeypatch.setattr(sincronizar, "ARQUIVO_LOGIN", str(tmp_path / "credenciais" / "login.json"))
+    chamadas = []
+
+    def connect(**kw):
+        chamadas.append(kw)
+        persistencia = kw.get("experimental_oauth_persistence")
+        if persistencia is not None:
+            token = persistencia.read(kw["server_hostname"])
+            if token is None:  # a biblioteca abriria o navegador
+                return "navegador"
+            if token.refresh_token == "vencido":
+                raise RuntimeError("invalid_grant: refresh token expired")
+        return "conectado"
+
+    import databricks.sql
+
+    monkeypatch.setattr(databricks.sql, "connect", connect)
+    return chamadas
+
+
+def test_sem_login_salvo_nao_abre_navegador_na_carga_agendada(sem_credenciais):
+    with pytest.raises(sincronizar.LoginVencido, match="entrar_databricks"):
+        sincronizar.conectar_databricks()
+    assert sem_credenciais == []  # nem tentou conectar
+
+
+def test_login_salvo_fica_protegido_e_e_reaproveitado(sem_credenciais):
+    from databricks.sql.experimental.oauth_persistence import OAuthToken
+
+    sincronizar._arquivo_login(interativo=True).persist(
+        "exemplo.azuredatabricks.net", OAuthToken("acesso", "renovacao")
+    )
+    arquivo = Path(sincronizar.ARQUIVO_LOGIN)
+    assert oct(arquivo.stat().st_mode & 0o777) == "0o600"
+    assert sincronizar.conectar_databricks() == "conectado"
+
+
+def test_login_vencido_vira_aviso_claro(sem_credenciais):
+    from databricks.sql.experimental.oauth_persistence import OAuthToken
+
+    sincronizar._arquivo_login(interativo=True).persist("exemplo.azuredatabricks.net", OAuthToken("a", "vencido"))
+    with pytest.raises(sincronizar.LoginVencido, match="não pôde ser renovado"):
+        sincronizar.conectar_databricks()
+
+
+def test_login_salvo_ilegivel_nao_cai_no_navegador(sem_credenciais):
+    arquivo = Path(sincronizar.ARQUIVO_LOGIN)
+    arquivo.parent.mkdir(parents=True)
+    arquivo.write_text("lixo")
+    with pytest.raises(sincronizar.LoginVencido, match="ilegível"):
+        sincronizar.conectar_databricks()
+
+
+def test_entrar_usa_navegador_quando_nao_ha_login(sem_credenciais):
+    assert sincronizar.conectar_databricks(entrar=True) == "navegador"
+
+
+def test_usuario_de_servico_tem_preferencia(sem_credenciais, monkeypatch):
+    monkeypatch.setenv("DATABRICKS_CLIENT_ID", "id")
+    monkeypatch.setenv("DATABRICKS_CLIENT_SECRET", "segredo")
+    assert sincronizar.conectar_databricks() == "conectado"
+    assert "credentials_provider" in sem_credenciais[0]
+
+
+def test_falha_de_login_fica_registrada(banco_exemplo, banco_vazio, monkeypatch):
+    monkeypatch.setenv("POSTGRES_URL_SYNC", banco_vazio)
+
+    def vencido():
+        raise sincronizar.LoginVencido("login venceu")
+
+    with pytest.raises(sincronizar.LoginVencido):
+        sincronizar.main(forcar=True, conectar_origem=vencido)
+    with psycopg.connect(banco_vazio) as c:
+        assert c.execute("SELECT status FROM plataforma.log_copia").fetchone()[0] == "LOGIN_VENCIDO"

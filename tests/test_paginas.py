@@ -80,3 +80,20 @@ def test_departamento_por_prefixo_e_exclusao(abrir):
     por_departamento = next(d.value for d in at.dataframe if "Departamento" in d.value.columns)
     codigos = set(por_departamento["Código"])
     assert codigos and all(c.startswith("8") for c in codigos) and "8012" not in codigos
+
+
+def test_aviso_de_login_vencido_so_para_admin(abrir, banco_com_acesso):
+    import psycopg
+
+    with psycopg.connect(banco_com_acesso) as c:
+        c.execute(
+            """INSERT INTO plataforma.log_copia (copiado_em, tabelas, linhas, segundos, status, erro)
+               VALUES (now() + interval '1 minute', 0, 0, 1, 'LOGIN_VENCIDO', 'venceu')"""
+        )
+    at = abrir("app.py")
+    assert any("login salvo do Databricks venceu" in w.value for w in at.warning)
+
+    comum = AppTest.from_file(str(RAIZ / "app.py"), default_timeout=90)
+    comum.session_state["usuario"] = {**USUARIO_TESTE, "perfil": "usuario"}
+    comum.run()
+    assert not any("Databricks" in w.value for w in comum.warning)

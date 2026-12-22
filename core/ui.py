@@ -142,12 +142,36 @@ def barra_topo():
             f'<span class="ponto{" alerta" if atrasado else ""}"></span>'
             f"Dados do {html.escape(config.SISTEMA_ORIGEM)} de <b>{quando:%d/%m/%Y}</b>, atualizados às {quando:%H:%M}"
         )
+    _aviso_falha_sincronizacao()
     st.markdown(
         f'<div class="topo"><div class="inst"><span class="sigla">{html.escape(config.SIGLA)}</span>'
         f'<span class="sistema">{html.escape(config.SISTEMA)}</span></div>'
         f'<div class="status">{status}</div></div>',
         unsafe_allow_html=True,
     )
+
+
+def _aviso_falha_sincronizacao():
+    """Só para administradores: avisa quando a atualização automática parou."""
+    u = st.session_state.get("usuario")
+    if not u or u.get("perfil") != "admin":
+        return
+    falha = db.falha_recente()
+    if not falha:
+        return
+    quando = pd.to_datetime(falha["copiado_em"])
+    if falha["status"] == "LOGIN_VENCIDO":
+        st.warning(
+            f"A atualização automática parou em {quando:%d/%m/%Y às %H:%M}: o login salvo do Databricks venceu. "
+            "No servidor, rode `sh scripts/entrar_databricks.sh` e entre de novo.",
+            icon=":material/key_off:",
+        )
+    else:
+        st.warning(
+            f"A última atualização dos dados falhou em {quando:%d/%m/%Y às %H:%M}. "
+            "Detalhes em /var/log/plataforma-sync.log no servidor.",
+            icon=":material/sync_problem:",
+        )
 
 
 def cabecalho(titulo: str, descricao: str | None = None):
