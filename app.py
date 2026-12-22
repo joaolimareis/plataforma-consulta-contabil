@@ -31,6 +31,11 @@ secoes = {
         st.Page("paginas/dicionario.py", title="Dicionário de dados"),
     ],
 }
+if config.EDUCACAO_ORIGEM:
+    secoes["Educação básica"] = [
+        st.Page("paginas/matriculas.py", title="Matrículas e metas"),
+        st.Page("paginas/inadimplencia.py", title="Inadimplência e recebimentos"),
+    ]
 if auth.eh_admin():
     secoes["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários")]
 secoes["Conta"] = [st.Page("paginas/minha_conta.py", title="Minha conta")]

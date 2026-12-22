@@ -23,6 +23,11 @@ tabela_controle = "catalogo_exemplo.contabilidade.infojobrefresh_last"
 ignorar = []
 max_linhas_por_tabela = 15000000
 
+[educacao]
+# Educação básica: catálogo.schema do sistema acadêmico no Databricks. Comente para desligar.
+# Só são copiadas as tabelas e colunas listadas em core/educacao.py, das escolas das entidades permitidas.
+origem = "catalogo_exemplo.academico"
+
 [acesso]
 # Login com conta Microsoft: só e-mails destes domínios (e cadastrados na tela Usuários)
 dominios_microsoft = ["instituicao.edu.br"]
@@ -42,4 +47,5 @@ exemplos = [
   "Quanto cada departamento gastou no último mês?",
   "Compare o orçado e o realizado de pessoal até agora neste ano.",
   "Quais foram os 10 maiores lançamentos do último mês?",
+  "Quantos alunos estão matriculados neste ano e quanto falta para a meta?",
 ]

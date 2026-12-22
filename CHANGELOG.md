@@ -2,6 +2,28 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.13.0] - 2026-12-22
+
+Educação básica: matrículas, metas, inadimplência e recebimentos.
+
+### Adicionado
+- Cópia diária das tabelas do sistema acadêmico (seção `[educacao]` em `config/instituicao.toml`), com
+  **lista fechada** de tabelas e colunas em `core/educacao.py`: sem nome, documento, contato, responsáveis,
+  saúde, deficiência, notas ou boletos. Só as escolas das entidades permitidas (pelo código contábil da escola).
+- O código do aluno é trocado, na cópia, por um pseudônimo irreversível: dá para contar alunos sem identificar ninguém.
+- Histórico da inadimplência (`historico_inadimplencia`): a origem guarda só a posição do dia; a plataforma
+  guarda uma posição por sincronização.
+- Tela **Matrículas e metas**: matriculados (alunos distintos, situação Matriculado ou Finalizado), meta, meta de
+  fé, reservas de vaga, saídas, ano a ano, por série (vagas e ocupação), situação e motivos de saída.
+- Tela **Inadimplência e recebimentos**: a receber, recebido, em aberto e % por ano e tipo de conta, evolução,
+  recebimentos por mês e pontualidade dos pagamentos.
+- Assistente: conhece as tabelas da educação e as regras de contagem; consultas só da educação dispensam o
+  filtro de entidade (os dados já vêm restritos às escolas permitidas).
+- Dados de exemplo e testes da educação (inclusive provando que colunas pessoais e outras escolas não são copiadas).
+
+### Alterado
+- Falha na cópia da educação não impede a da contabilidade: fica registrada como aviso.
+
 ## [0.12.0] - 2026-12-22
 
 Publicação com nome e HTTPS.

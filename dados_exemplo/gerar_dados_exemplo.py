@@ -368,4 +368,10 @@ with eng.begin() as conn:
           END IF;
         END $$;""")
     )
+# Educação básica (matrículas, metas, inadimplência), já no formato copiado pela sincronização
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import educacao_exemplo  # noqa: E402
+
+educacao_exemplo.gravar_plataforma(eng)
+print("Educação básica: pronto.")
 print("Banco de teste pronto.")

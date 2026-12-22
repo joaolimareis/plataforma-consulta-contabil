@@ -9,6 +9,19 @@ import pandas as pd
 import psycopg
 import pyarrow as pa
 
+TIPOS_DATABRICKS = {
+    "text": "STRING",
+    "character varying": "STRING",
+    "bigint": "LONG",
+    "integer": "INT",
+    "smallint": "SHORT",
+    "double precision": "DOUBLE",
+    "real": "FLOAT",
+    "numeric": "DECIMAL(18,2)",
+    "boolean": "BOOLEAN",
+    "date": "DATE",
+    "timestamp without time zone": "TIMESTAMP",
+}
 ESTRUTURA = pd.read_csv(Path(__file__).resolve().parents[1] / "dados_exemplo" / "estrutura_tabelas.tsv", sep="\t")
 
 
@@ -20,6 +33,30 @@ class CursorFalso:
 
     def execute(self, sql):
         sql = sql.strip()
+        # Educação: "catalogo.`schema`.tabela" (o schema vem entre crases) -> schema real no PostgreSQL
+        academico = re.search(r"\w+\.`([^`]+)`\.", sql)
+        if academico and sql.startswith("DESCRIBE TABLE"):
+            schema, tabela = academico.group(1), sql.split(".")[-1].strip("`")
+            with self.pg.cursor() as cur:
+                cur.execute(
+                    "SELECT column_name, data_type FROM information_schema.columns "
+                    "WHERE table_schema = %s AND table_name = %s ORDER BY ordinal_position",
+                    (schema, tabela),
+                )
+                self.linhas = [(c, TIPOS_DATABRICKS.get(t, "STRING"), None) for c, t in cur.fetchall()]
+            if not self.linhas:
+                raise RuntimeError(f"TABLE_OR_VIEW_NOT_FOUND: {tabela}")
+            self.linhas += [("", "", ""), ("# Detailed Table Information", "", "")]
+            return
+        if academico:  # SELECT na origem acadêmica: roda a consulta como veio, sem catálogo e crases
+            consulta = re.sub(r"\w+\.`([^`]+)`\.", r"\1.", sql).replace("`", "")
+            with self.pg.cursor() as cur:
+                cur.execute(consulta)
+                nomes = [d.name for d in cur.description]
+                dados = cur.fetchall()
+            self.arrow = pa.table({c: pa.array([linha[i] for linha in dados]) for i, c in enumerate(nomes)})
+            self.pos = 0
+            return
         if sql.startswith("SELECT status"):
             self.linhas = [(self.status_controle, datetime.now(UTC))]
         elif sql.startswith("SHOW TABLES"):

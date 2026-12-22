@@ -54,6 +54,11 @@ MAX_LINHAS_POR_TABELA: int = int(
     os.environ.get("MAX_LINHAS_POR_TABELA", _sinc.get("max_linhas_por_tabela", 15_000_000))
 )
 
+# Educação básica (sistema acadêmico). Vazio = desligado.
+_edu = _cfg.get("educacao", {})
+EDUCACAO_ORIGEM: str = _edu.get("origem", "").strip()
+EDUCACAO_DESTINO: str = _edu.get("destino", "educacao")
+
 # Interface
 _ui = _cfg.get("interface", {})
 EXEMPLO_PREFIXO_DEPARTAMENTO: str = _ui.get("exemplo_prefixo_departamento", "Ex.: 8 ou 61, 62")

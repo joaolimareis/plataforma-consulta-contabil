@@ -41,6 +41,8 @@ flowchart LR
 | **Orçado x realizado** | Execução do orçamento por conta e por mês, com sinais alinhados |
 | **Consulta livre** | Qualquer tabela sincronizada, com filtros montados automaticamente |
 | **Dicionário de dados** | Significado de cada tabela e coluna (vindo do Databricks) |
+| **Matrículas e metas** | Educação básica: matriculados por ano letivo e série, meta, meta de fé, reservas e saídas |
+| **Inadimplência e recebimentos** | Educação básica: a receber, recebido, em aberto, evolução, recebimentos por mês e pontualidade |
 | **Usuários** | Cadastro de quem pode entrar, perfis, desbloqueio e registro de acessos (administradores) |
 | **Assistente de consultas** | Perguntas em português viram SQL, executado com segurança, e a resposta vem em texto + tabela |
 

@@ -26,6 +26,8 @@ PAGINAS = [
     "paginas/assistente.py",
     "paginas/usuarios.py",
     "paginas/minha_conta.py",
+    "paginas/matriculas.py",
+    "paginas/inadimplencia.py",
 ]
 
 

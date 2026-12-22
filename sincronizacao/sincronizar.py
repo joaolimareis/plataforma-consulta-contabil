@@ -32,7 +32,7 @@ import psycopg
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import contextlib
 
-from core import config  # noqa: E402
+from core import config, educacao  # noqa: E402
 
 SCHEMAS = config.ORIGENS
 IGNORAR = config.IGNORAR
@@ -224,39 +224,44 @@ def conferir_atualizacao(cur_db, forcar: bool):
     return fim_local.replace(tzinfo=None)
 
 
+def descrever(cur_db, tabela_sql):
+    """Colunas de uma tabela (DESCRIBE): nome, tipo e descrição, na ordem da origem."""
+    cur_db.execute(f"DESCRIBE TABLE {tabela_sql}")
+    colunas = []
+    for linha in cur_db.fetchall():
+        nome, tipo, comentario = linha[0], linha[1], (linha[2] if len(linha) > 2 else None)
+        if not nome or nome.startswith("#"):  # fim das colunas (começa a parte de partições/detalhes)
+            break
+        colunas.append(
+            {
+                "coluna": nome.lower(),
+                "original": nome,
+                "tipo": tipo,
+                "descricao": comentario or None,
+                "ordem": len(colunas) + 1,
+            }
+        )
+    return colunas
+
+
 def listar_colunas(cur_db, catalogo, schema):
     """Lista tabelas e colunas com SHOW TABLES + DESCRIBE (bem mais rápido que information_schema)."""
     log.info("Listando as tabelas de %s.%s ...", catalogo, schema)
     cur_db.execute(f"SHOW TABLES IN {catalogo}.{schema}")
     nomes = sorted(r[1] for r in cur_db.fetchall() if r[1] not in IGNORAR)
     log.info("%d tabelas encontradas.", len(nomes))
-    tabelas = {}
-    for tabela in nomes:
-        cur_db.execute(f"DESCRIBE TABLE {catalogo}.{schema}.`{tabela}`")
-        colunas = []
-        for linha in cur_db.fetchall():
-            nome, tipo, comentario = linha[0], linha[1], (linha[2] if len(linha) > 2 else None)
-            if not nome or nome.startswith("#"):  # fim das colunas (começa a parte de partições/detalhes)
-                break
-            colunas.append(
-                {
-                    "coluna": nome.lower(),
-                    "original": nome,
-                    "tipo": tipo,
-                    "descricao": comentario or None,
-                    "ordem": len(colunas) + 1,
-                }
-            )
-        tabelas[tabela] = colunas
-    return tabelas
+    return {tabela: descrever(cur_db, f"{catalogo}.{schema}.`{tabela}`") for tabela in nomes}
 
 
 class TabelaGrandeDemais(Exception):
     pass
 
 
-def copiar_tabela(cur_db, pg, origem, tabela, colunas):
-    """Baixa a tabela em lotes e grava em carga.<tabela>. Retorna o nº de linhas."""
+def copiar_tabela(cur_db, pg, origem, tabela, colunas, onde="", pseudonimizar=()):
+    """Baixa a tabela em lotes e grava em carga.<tabela>. Retorna o nº de linhas.
+
+    onde: filtro SQL acrescentado à consulta na origem (ex.: " WHERE ...").
+    pseudonimizar: colunas trocadas por um código irreversível antes de gravar."""
     nomes = ", ".join(c["coluna"] for c in colunas)
     defs = ", ".join(f"{c['coluna']} {tipo_pg(c['tipo'])}" for c in colunas)
     selecao = ", ".join(f"`{c['original']}`" for c in colunas)
@@ -266,7 +271,8 @@ def copiar_tabela(cur_db, pg, origem, tabela, colunas):
         cur.execute(f"CREATE TABLE carga.{tabela} ({defs})")
 
     log.info("Baixando %s ...", tabela)
-    cur_db.execute(f"SELECT {selecao} FROM {origem}.{tabela}")
+    cur_db.execute(f"SELECT {selecao} FROM {origem}.{tabela}{onde}")
+    trocar = [i for i, c in enumerate(colunas) if c["coluna"] in pseudonimizar]
     total, proximo_aviso = 0, 500_000
     with pg.cursor() as cur, cur.copy(f"COPY carga.{tabela} ({nomes}) FROM STDIN") as copia:
         while True:
@@ -274,6 +280,8 @@ def copiar_tabela(cur_db, pg, origem, tabela, colunas):
             if lote.num_rows == 0:
                 break
             colunas_py = [col.to_pylist() for col in lote.columns]
+            for i in trocar:
+                colunas_py[i] = [educacao.pseudonimo(v) for v in colunas_py[i]]
             for linha in zip(*colunas_py, strict=False):
                 copia.write_row(linha)
             total += lote.num_rows
@@ -285,10 +293,10 @@ def copiar_tabela(cur_db, pg, origem, tabela, colunas):
     return total
 
 
-def publicar(pg, destino, tabela):
+def publicar(pg, destino, tabela, indices=None):
     """Cria índices na tabela nova e troca com a antiga numa única transação."""
     with pg.cursor() as cur:
-        for i, cols in enumerate(INDICES.get(tabela, [])):
+        for i, cols in enumerate((INDICES if indices is None else indices).get(tabela, [])):
             cur.execute(f"CREATE INDEX ix_{tabela}_{i} ON carga.{tabela} ({cols})")
         cur.execute(f"ANALYZE carga.{tabela}")
         cur.execute(f"DROP TABLE IF EXISTS {destino}.{tabela}")
@@ -311,6 +319,85 @@ def gravar_dicionario(pg, dicionario):
             for linha in dicionario:
                 copia.write_row(linha)
         cur.execute("GRANT SELECT ON plataforma.dicionario TO leitura_plataforma")
+    pg.commit()
+
+
+def _origem_sql(origem: str) -> str:
+    """ "catalogo.schema" -> "catalogo.`schema`" (o schema pode começar com número)."""
+    catalogo, schema = origem.split(".", 1)
+    return f"{catalogo}.`{schema}`"
+
+
+def sincronizar_educacao(cur_db, pg):
+    """Copia a lista fechada de tabelas da educação básica (core/educacao.py), só das escolas
+    das entidades permitidas e sem dados pessoais. Retorna (tabelas, linhas, dicionário)."""
+    origem = _origem_sql(config.EDUCACAO_ORIGEM)
+    destino = config.EDUCACAO_DESTINO
+    with pg.cursor() as cur:
+        cur.execute(f"CREATE SCHEMA IF NOT EXISTS {destino}")
+        cur.execute(f"GRANT USAGE ON SCHEMA {destino} TO leitura_plataforma")
+    pg.commit()
+    escolas = educacao.filtro_escolas(origem, config.ENTIDADES_PERMITIDAS)
+    n_tabelas, n_linhas, dicionario = 0, 0, []
+    for tabela, permitidas in educacao.TABELAS.items():
+        t0 = time.time()
+        existentes = descrever(cur_db, f"{origem}.`{tabela}`")
+        colunas = [c for c in existentes if c["coluna"] in permitidas]
+        faltando = sorted(set(permitidas) - {c["coluna"] for c in colunas})
+        if faltando:
+            log.warning("   %s: colunas que não existem mais na origem: %s", tabela, ", ".join(faltando))
+        if not colunas:
+            log.warning("   %s: nenhuma coluna permitida encontrada; tabela não copiada.", tabela)
+            continue
+        for c in colunas:
+            if c["coluna"] in educacao.PSEUDONIMIZAR:
+                c["tipo"], c["descricao"] = "STRING", "Código do aluno trocado por pseudônimo (não identifica a pessoa)"
+        col_escola = educacao.FILTRO_ESCOLA.get(tabela)
+        onde = f" WHERE `{col_escola}` IN ({escolas})" if col_escola else ""
+        linhas = copiar_tabela(cur_db, pg, origem, tabela, colunas, onde, educacao.PSEUDONIMIZAR)
+        publicar(pg, destino, tabela, educacao.INDICES)
+        n_tabelas += 1
+        n_linhas += linhas
+        log.info(
+            "OK  %s -> %s.%s  (%s linhas, %.0fs)",
+            tabela,
+            destino,
+            tabela,
+            f"{linhas:,}".replace(",", "."),
+            time.time() - t0,
+        )
+        dicionario += [(destino, tabela, c["coluna"], c["tipo"], c["descricao"], c["ordem"]) for c in colunas]
+    guardar_historico_inadimplencia(pg, destino)
+    return n_tabelas, n_linhas, dicionario
+
+
+def guardar_historico_inadimplencia(pg, destino):
+    """A origem guarda só a posição do dia: aqui cada posição copiada fica guardada para sempre."""
+    fonte = f"{destino}.fato_inadimplencia_financeira"
+    chave = ["data", "ano", "escola_id", "tipo_conta_a_receber_id"]
+    with pg.cursor() as cur:
+        cur.execute("SELECT to_regclass(%s) IS NOT NULL", (fonte,))
+        if not cur.fetchone()[0]:
+            return
+        cur.execute(f"CREATE TABLE IF NOT EXISTS {destino}.historico_inadimplencia (LIKE {fonte})")
+        cur.execute(
+            f"CREATE UNIQUE INDEX IF NOT EXISTS ux_historico_inadimplencia "
+            f"ON {destino}.historico_inadimplencia ({', '.join(chave)})"
+        )
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = %s "
+            "AND table_name = 'historico_inadimplencia' ORDER BY ordinal_position",
+            (destino,),
+        )
+        colunas = [r[0] for r in cur.fetchall()]
+        valores = [c for c in colunas if c not in chave]
+        lista = ", ".join(colunas)
+        atualiza = ", ".join(f"{c} = EXCLUDED.{c}" for c in valores) or "data = EXCLUDED.data"
+        cur.execute(
+            f"INSERT INTO {destino}.historico_inadimplencia ({lista}) SELECT {lista} FROM {fonte} "
+            f"ON CONFLICT ({', '.join(chave)}) DO UPDATE SET {atualiza}"
+        )
+        cur.execute(f"GRANT SELECT ON {destino}.historico_inadimplencia TO leitura_plataforma")
     pg.commit()
 
 
@@ -350,6 +437,7 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
     pg = conectar_postgres()
     origem_em, n_tabelas, n_linhas = None, 0, 0
     pulou = []
+    avisos = []
     try:
         with pg.cursor() as cur:
             cur.execute("CREATE SCHEMA IF NOT EXISTS carga")
@@ -410,6 +498,17 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
                         (destino, tabela, c["coluna"], c["tipo"], c["descricao"], c["ordem"]) for c in colunas
                     ]
 
+            if config.EDUCACAO_ORIGEM:
+                try:
+                    t, n, dic_edu = sincronizar_educacao(cur_db, pg)
+                    n_tabelas += t
+                    n_linhas += n
+                    dicionario += dic_edu
+                except Exception as e:  # a contabilidade já copiada continua valendo
+                    pg.rollback()
+                    log.error("Educação básica não foi copiada: %s", e)
+                    avisos.append(f"Educação básica não copiada: {str(e)[:500]}")
+
             gravar_dicionario(pg, dicionario)
 
         registrar(
@@ -419,7 +518,7 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
             n_linhas,
             time.time() - inicio,
             "OK",
-            f"Tabelas puladas por tamanho: {', '.join(pulou)}" if pulou else None,
+            "; ".join(([f"Tabelas puladas por tamanho: {', '.join(pulou)}"] if pulou else []) + avisos) or None,
         )
         log.info(
             "Concluído: %d tabelas, %s linhas em %.0fs",

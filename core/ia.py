@@ -30,7 +30,7 @@ from core import config, db
 
 LIMITE_LINHAS = 5000
 LINHAS_PARA_IA = 60
-SCHEMAS_PERMITIDOS = {"contabil"}
+SCHEMAS_PERMITIDOS = {"contabil", config.EDUCACAO_DESTINO}
 TABELAS_FORA = {config.TABELA_CONTROLE.rsplit(".", 1)[-1]} if config.TABELA_CONTROLE else set()
 
 PALAVRAS_PROIBIDAS = re.compile(
@@ -105,24 +105,31 @@ chamar_ia = _chamar_ia
 # ---------------------------------------------------------------------------
 # Contexto enviado à IA: estrutura das tabelas (nunca os dados)
 # ---------------------------------------------------------------------------
+def _schemas() -> list[str]:
+    return ["contabil"] + ([config.EDUCACAO_DESTINO] if config.EDUCACAO_ORIGEM else [])
+
+
 def _descricao_tabelas() -> str:
     dic = db.dicionario()
-    cat = db.consultar("""
-        SELECT table_name AS tabela, column_name AS coluna, data_type AS tipo
+    cat = db.consultar(
+        """
+        SELECT table_schema AS esquema, table_name AS tabela, column_name AS coluna, data_type AS tipo
         FROM information_schema.columns
-        WHERE table_schema = 'contabil'
-        ORDER BY table_name, ordinal_position
-    """)
+        WHERE table_schema = ANY(:schemas)
+        ORDER BY table_schema, table_name, ordinal_position
+    """,
+        {"schemas": _schemas()},
+    )
     descr = {(r.tabela, r.coluna): r.descricao for r in dic.itertuples() if r.descricao}
     linhas = []
-    for tabela, cols in cat.groupby("tabela", sort=True):
+    for (esquema, tabela), cols in cat.groupby(["esquema", "tabela"], sort=True):
         if tabela in TABELAS_FORA:
             continue
         partes = []
         for c in cols.itertuples():
             d = descr.get((tabela, c.coluna))
             partes.append(f"{c.coluna} {c.tipo}" + (f" -- {d}" if d else ""))
-        linhas.append(f"contabil.{tabela}(\n  " + ",\n  ".join(partes) + "\n)")
+        linhas.append(f"{esquema}.{tabela}(\n  " + ",\n  ".join(partes) + "\n)")
     return "\n".join(linhas)
 
 
@@ -158,6 +165,28 @@ REGRAS DO MODELO DE DADOS (contabilidade)
 - Arredonde valores com ROUND(x, 2). Dê nomes claros às colunas em português (ex.: total_debitos).
 - Inclua no resultado as colunas que identificam o que foi somado (conta, departamento, mês...).
 - Nunca use SELECT *. Ordene o resultado de forma útil. No máximo 200 linhas, salvo pedido explícito.
+"""
+
+REGRAS_EDUCACAO = """
+REGRAS DA EDUCAÇÃO BÁSICA (schema "{e}")
+- Dados do sistema acadêmico, já restritos às escolas das entidades permitidas: nessas tabelas não existe
+  entidadecod e não é preciso filtrar entidade.
+- Matrículas: {e}.fato_matricula tem uma linha por aluno e turma. Conte SEMPRE COUNT(DISTINCT aluno_id).
+  Matriculado no ano letivo = matricula_periodo_status IN ('Matriculado', 'Finalizado').
+  Reserva de vaga = 'Reserva de Vaga'. Saídas = 'Cancelado', 'Desistente', 'Transferido para outra instituição',
+  'Abandono', 'Trancado'.
+- Ano letivo: {e}.dim_periodo_letivo (id, nome, data_inicio), ligada por periodo_letivo_id;
+  o ano é EXTRACT(YEAR FROM data_inicio).
+- Meta: dim_periodo_letivo.matricula_meta e matricula_meta_de_fe. Se estiverem zeradas, use SUM(meta) e
+  SUM(meta_de_fe) de {e}.fato_meta_matricula do mesmo periodo_letivo_id.
+- Série, turno e vagas: {e}.dim_turma (serie_nome, turno, capacidade), ligada por turma_id.
+- Inadimplência: {e}.fato_inadimplencia_financeira traz a posição do dia (use a maior data). Por ano de vencimento
+  (ano) e tipo de conta (tipo_conta_a_receber_id -> {e}.dim_tipo_conta_a_receber.nome; agrupe pelo nome, que se
+  repete com códigos diferentes). A receber = valor_a_receber, recebido = pagamento, em aberto = saldo,
+  inadimplência (%) = saldo / valor_a_receber.
+- Evolução da inadimplência: {e}.historico_inadimplencia (mesmas colunas, uma posição por data).
+- Pagamentos e atrasos: {e}.fato_parcela (vencimento_data, pagamento_data, pagamento_valor, pagamento_dias_atraso).
+- Não há dados pessoais: aluno_id é um código que não identifica ninguém. Nunca liste alunos, só totais.
 """
 
 SISTEMA_SQL = """Você é o assistente de consultas contábeis da {sigla} ({nome}).
@@ -222,7 +251,12 @@ def conferir_sql(sql: str) -> str:
     fora = {c for c in citadas if c.isdigit() and c not in db.ENTIDADES_PERMITIDAS}
     if fora:
         raise SQLRecusado(f"A consulta usa entidade fora das permitidas: {', '.join(sorted(fora))}.")
-    if "entidadecod" not in s.lower():
+    so_educacao = (
+        bool(config.EDUCACAO_ORIGEM)
+        and re.search(rf"\b{config.EDUCACAO_DESTINO}\s*\.", sem_textos, re.IGNORECASE)
+        and not re.search(r"\bcontabil\s*\.", sem_textos, re.IGNORECASE)
+    )
+    if not so_educacao and "entidadecod" not in s.lower():
         raise SQLRecusado("A consulta precisa filtrar a entidade.")
     return s
 
@@ -278,7 +312,8 @@ def perguntar(
 ) -> dict:
     """Devolve {'tipo': 'resposta'|'pergunta'|'erro', 'texto', 'sql', 'explicacao', 'dados'}."""
     sistema = SISTEMA_SQL.format(
-        regras=REGRAS.replace("{regras_instituicao}", config.REGRAS_IA),
+        regras=REGRAS.replace("{regras_instituicao}", config.REGRAS_IA)
+        + (REGRAS_EDUCACAO.replace("{e}", config.EDUCACAO_DESTINO) if config.EDUCACAO_ORIGEM else ""),
         tabelas=_descricao_tabelas(),
         sigla=config.SIGLA,
         nome=config.NOME,

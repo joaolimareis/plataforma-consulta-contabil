@@ -57,6 +57,19 @@ aviso na plataforma e basta rodar o script de novo.
 > serviço (`DATABRICKS_CLIENT_ID`/`SECRET`) assim que houver um: ele tem preferência sobre o login salvo,
 > e depois disso a pasta `credenciais/` pode ser apagada.
 
+### Educação básica (opcional)
+
+Para copiar matrículas, metas e inadimplência do sistema acadêmico, informe o catálogo e o schema em
+`config/instituicao.toml`:
+
+```toml
+[educacao]
+origem = "catalogo.schema"
+```
+
+Só as tabelas e colunas listadas em `core/educacao.py` são copiadas, e só das escolas cujo código contábil
+é de uma entidade permitida. Quem faz a carga precisa de leitura nesse schema no Databricks.
+
 ## 5. Agendar
 
 Veja `instalacao/crontab.txt` (05h, 06h e 07h; confira o fuso com `timedatectl`). O registro de cada
