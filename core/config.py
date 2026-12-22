@@ -58,6 +58,11 @@ MAX_LINHAS_POR_TABELA: int = int(
 _ui = _cfg.get("interface", {})
 EXEMPLO_PREFIXO_DEPARTAMENTO: str = _ui.get("exemplo_prefixo_departamento", "Ex.: 8 ou 61, 62")
 
+# Controle de acesso
+_acesso = _cfg.get("acesso", {})
+DOMINIOS_MICROSOFT: list[str] = [d.lower() for d in _acesso.get("dominios_microsoft", [])]
+LOGIN_SENHA: bool = bool(_acesso.get("login_senha", True))
+
 # Assistente de consultas
 _ia = _cfg.get("ia", {})
 REGRAS_IA: str = _ia.get("regras_extras", "").strip()

@@ -23,6 +23,12 @@ tabela_controle = "catalogo_exemplo.contabilidade.infojobrefresh_last"
 ignorar = []
 max_linhas_por_tabela = 15000000
 
+[acesso]
+# Login com conta Microsoft: só e-mails destes domínios (e cadastrados na tela Usuários)
+dominios_microsoft = ["instituicao.edu.br"]
+# Login com e-mail e senha (alternativa ao Microsoft)
+login_senha = true
+
 [interface]
 exemplo_prefixo_departamento = "Ex.: 8 ou 61, 62"
 

@@ -12,10 +12,12 @@ services:
       POSTGRES_USER: ${BANCO_ADMIN:-admin_contabil}
       POSTGRES_PASSWORD: ${SENHA_ADMIN_BANCO}
       LEITURA_SENHA: ${SENHA_LEITURA_BANCO}
+      ACESSO_SENHA: ${SENHA_ACESSO_BANCO}
       TZ: America/Sao_Paulo
     volumes:
       - dados_banco:/var/lib/postgresql/data
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./scripts/migracoes:/migracoes:ro
     # Só acessível de DENTRO do servidor (para manutenção). Não fica exposto na rede.
     ports:
       - "127.0.0.1:${PORTA_BANCO:-5433}:5432"
@@ -33,7 +35,12 @@ services:
         condition: service_healthy
     environment:
       POSTGRES_URL: postgresql+psycopg://leitura_plataforma:${SENHA_LEITURA_BANCO}@banco:5432/${BANCO_NOME:-contabil}
-      USUARIOS_PERMITIDOS: ${USUARIOS_PERMITIDOS:-}
+      POSTGRES_URL_ACESSO: postgresql+psycopg://acesso_plataforma:${SENHA_ACESSO_BANCO}@banco:5432/${BANCO_NOME:-contabil}
+      MS_TENANT_ID: ${MS_TENANT_ID:-}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      MS_REDIRECT_URI: ${MS_REDIRECT_URI:-}
+      COOKIE_SECRET: ${COOKIE_SECRET:-}
       ENTIDADES_PERMITIDAS: ${ENTIDADES_PERMITIDAS:-}   # vazio = usa config/instituicao.toml
       IA_PROVEDOR: ${IA_PROVEDOR:-}
       IA_CHAVE: ${IA_CHAVE:-}
@@ -60,7 +67,7 @@ services:
       DATABRICKS_TOKEN: ${DATABRICKS_TOKEN:-}
       DATABRICKS_CLIENT_ID: ${DATABRICKS_CLIENT_ID:-}
       DATABRICKS_CLIENT_SECRET: ${DATABRICKS_CLIENT_SECRET:-}
-      POSTGRES_URL_SYNC: postgresql://admin_aasi:${SENHA_ADMIN_BANCO}@banco:5432/${BANCO_NOME:-contabil}
+      POSTGRES_URL_SYNC: postgresql://${BANCO_ADMIN:-admin_contabil}:${SENHA_ADMIN_BANCO}@banco:5432/${BANCO_NOME:-contabil}
       TZ: America/Sao_Paulo
     volumes:
       - ./config:/app/config:ro

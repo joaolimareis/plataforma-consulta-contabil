@@ -214,6 +214,7 @@ def conferir_sql(sql: str) -> str:
             "public",
             "carga",
             "pg_temp",
+            "acesso",
         ):
             raise SQLRecusado(f"A consulta acessa uma área não permitida: {schema}.")
     citadas = set(re.findall(r"entidadecod\s*(?:=|in\s*\(|<>|!=)\s*'?(\w+)", sem_textos, re.IGNORECASE))

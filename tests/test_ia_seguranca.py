@@ -28,6 +28,7 @@ def test_consultas_permitidas(sql):
         ("SELECT 1; DROP TABLE contabil.fatorazao", "mais de um comando"),
         ("SELECT usename, passwd FROM pg_catalog.pg_shadow", "pg_catalog"),
         ("SELECT * FROM plataforma.dicionario", "plataforma"),
+        ("SELECT senha_hash FROM acesso.usuarios u WHERE u.entidadecod = '1001'", "acesso"),
         ("SELECT SUM(valor) FROM contabil.fatorazao f WHERE f.entidadecod = '9999'", "9999"),
         ("SELECT SUM(valor) FROM contabil.fatorazao", "entidade"),
         ("SELECT pg_sleep(100) FROM contabil.fatorazao f WHERE f.entidadecod = '1001'", "pg_sleep"),

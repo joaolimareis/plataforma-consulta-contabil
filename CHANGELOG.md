@@ -2,6 +2,39 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.10.0] - 2026-12-21
+
+Controle de acesso: só quem está cadastrado entra.
+
+### Adicionado
+- Login com **conta Microsoft** (Entra ID, opcional) e com **e-mail e senha**, na mesma tela.
+- Tela **Usuários** (só administradores): cadastrar, editar perfil e forma de login, desativar,
+  excluir, desbloquear, gerar senha temporária e ver o registro de acessos (com exportação).
+- Tela **Minha conta**: dados do usuário e troca de senha.
+- Senhas com hash scrypt; bloqueio de 15 min após 5 tentativas erradas; senha temporária com
+  troca obrigatória no primeiro acesso; sessão de no máximo 10 h; mensagens de erro que não revelam
+  quais e-mails existem.
+- Registro de acessos em `acesso.registro` (o usuário de banco da plataforma não consegue apagar).
+- Usuário de banco próprio para o controle de acesso (`acesso_plataforma`), separado do usuário
+  de leitura dos relatórios; o assistente de IA não enxerga o schema `acesso`.
+- `scripts/criar_admin.py` (primeiro administrador) e `scripts/gerar_segredos.py`
+  (monta o `.streamlit/secrets.toml` do login Microsoft a partir do `.env`).
+- Seção `[acesso]` em `config/instituicao.toml` (domínios aceitos no login Microsoft e login por senha).
+
+### Corrigido
+- `exportar_razao.py`: textos com caracteres de controle vindos do sistema de origem quebravam o Excel.
+
+### Removido
+- Variável `USUARIOS_PERMITIDOS` (substituída pela tela Usuários).
+
+### Migrações
+- `0003_controle_de_acesso.sql` (precisa de `SENHA_ACESSO_BANCO` no `.env`; instalações novas rodam sozinhas)
+
+### Atualizando a partir da 0.9.0
+1. Acrescente `SENHA_ACESSO_BANCO` ao `.env` e a seção `[acesso]` ao `config/instituicao.toml`.
+2. `docker compose up -d --build`
+3. Rode a migração 0003 e crie o primeiro administrador (veja `docs/operacao.md`).
+
 ## [0.9.0] - 2026-12-21
 
 Primeira versão organizada para versionamento.

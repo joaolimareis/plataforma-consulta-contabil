@@ -41,11 +41,14 @@ flowchart LR
 | **Orçado x realizado** | Execução do orçamento por conta e por mês, com sinais alinhados |
 | **Consulta livre** | Qualquer tabela sincronizada, com filtros montados automaticamente |
 | **Dicionário de dados** | Significado de cada tabela e coluna (vindo do Databricks) |
+| **Usuários** | Cadastro de quem pode entrar, perfis, desbloqueio e registro de acessos (administradores) |
 | **Assistente de consultas** | Perguntas em português viram SQL, executado com segurança, e a resposta vem em texto + tabela |
 
 - **Filtros avançados** em todas as telas: listas com busca, "código começa com", exclusões, hierarquia
   (conta/departamento com os subordinados), fundo, restrição, subconta, tipo de lote, faixa de valor etc.
 - **Exportação Excel e PDF** com cabeçalho institucional, filtros aplicados, data dos dados e totais.
+- **Controle de acesso**: login com conta Microsoft (Entra ID) e/ou e-mail e senha, só para usuários
+  cadastrados; senhas com scrypt, bloqueio por tentativas, senha temporária e registro de acessos.
 - **Restrição de entidades**: a plataforma e o assistente só enxergam as entidades configuradas.
 
 ## Destaques técnicos
@@ -74,7 +77,8 @@ cp .env.example .env                      # e troque as senhas
 docker compose up -d --build
 docker compose run --rm -v "$PWD/dados_exemplo:/app/dados_exemplo" plataforma \
   python dados_exemplo/gerar_dados_exemplo.py "postgresql+psycopg://admin_contabil:SENHA_ADMIN@banco:5432/contabil"
-# abra http://localhost:8501
+docker compose exec plataforma python scripts/criar_admin.py --email voce@exemplo.com --nome "Seu Nome"
+# abra http://localhost:8501 e entre com a senha temporária mostrada acima
 ```
 
 ## Testes

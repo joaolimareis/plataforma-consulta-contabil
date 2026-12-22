@@ -23,6 +23,7 @@ from pathlib import Path
 import psycopg
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font, PatternFill
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -119,7 +120,8 @@ def main():
                 cur.itersize = 20000
                 cur.execute(SQL.format(filtros=filtros), {**params, "ent": ent})
                 for registro in cur:
-                    linha = list(registro)
+                    # textos com caracteres de controle (vindos do sistema de origem) quebram o Excel
+                    linha = [ILLEGAL_CHARACTERS_RE.sub("", c) if isinstance(c, str) else c for c in registro]
                     data = WriteOnlyCell(ws, value=linha[2])
                     data.number_format = "DD/MM/YYYY"
                     linha[2] = data

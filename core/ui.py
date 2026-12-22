@@ -1,7 +1,6 @@
 """Partes de tela reaproveitadas em todas as páginas: estilo, login, filtros e formatos."""
 
 import html
-import os
 from io import BytesIO
 
 import pandas as pd
@@ -160,41 +159,11 @@ def secao(titulo: str):
     st.markdown(f'<div class="secao">{html.escape(titulo)}</div>', unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------------------
-# Login com conta Microsoft (Entra ID). Só é exigido se estiver configurado
-# em .streamlit/secrets.toml (seção [auth]). Em teste local, fica liberado.
-# ---------------------------------------------------------------------------
-def _segredo(chave, padrao=None):
-    try:
-        return st.secrets[chave]
-    except Exception:
-        return padrao
-
-
-def exigir_login():
-    if _segredo("auth") is None:
-        return
-    if not st.user.is_logged_in:
-        cabecalho(config.SISTEMA, "Entre com sua conta institucional para continuar.")
-        st.button("Entrar com conta Microsoft", on_click=st.login, type="primary")
-        st.stop()
-
-    lista = os.environ.get("USUARIOS_PERMITIDOS", "")
-    permitidos = [
-        e.strip().lower() for e in (lista.split(",") if lista else _segredo("usuarios_permitidos", [])) if e.strip()
-    ]
-    if permitidos and st.user.email.lower() not in permitidos:
-        st.error(f"O usuário {st.user.email} não tem acesso. Solicite a liberação ao setor de contabilidade.")
-        st.button("Sair", on_click=st.logout)
-        st.stop()
-
-    with st.sidebar:
-        st.caption(st.user.email)
-        st.button("Sair", on_click=st.logout)
-
-
 def rodape_menu():
+    u = st.session_state.get("usuario")
     with st.sidebar:
+        if u:
+            st.caption(f"Conectado como **{u['nome']}**")
         st.caption(
             f"Os dados são copiados do {config.SISTEMA_ORIGEM} uma vez por dia, de madrugada. "
             "Lançamentos feitos hoje aparecem amanhã."

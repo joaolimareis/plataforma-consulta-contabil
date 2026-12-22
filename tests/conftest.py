@@ -73,3 +73,30 @@ def banco_exemplo(novo_banco):
     )
     assert r.returncode == 0, r.stderr[-2000:]
     return url
+
+
+def aplicar_migracao_acesso(url: str, senha: str = "senha-acesso-teste"):
+    """Roda a migração 0003 (controle de acesso) com o psql."""
+    import shutil
+
+    if not shutil.which("psql"):
+        pytest.skip("psql não instalado")
+    r = subprocess.run(
+        [
+            "psql",
+            url,
+            "-v",
+            f"senha={senha}",
+            "-f",
+            str(RAIZ / "scripts" / "migracoes" / "0003_controle_de_acesso.sql"),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+
+
+@pytest.fixture
+def banco_com_acesso(banco_exemplo):
+    aplicar_migracao_acesso(banco_exemplo)
+    return banco_exemplo

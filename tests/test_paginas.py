@@ -1,12 +1,20 @@
 """Abre cada tela com dados de exemplo e confere filtros e restrição de entidades (precisa de POSTGRES_TESTE_URL)."""
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
 RAIZ = Path(__file__).resolve().parents[1]
+USUARIO_TESTE = {
+    "email": "dev@local",
+    "nome": "Teste",
+    "perfil": "admin",
+    "metodo": "dev",
+    "trocar_senha": False,
+    "desde": datetime.now(),
+}
 PAGINAS = [
     "app.py",
     "paginas/painel.py",
@@ -16,19 +24,25 @@ PAGINAS = [
     "paginas/explorador.py",
     "paginas/dicionario.py",
     "paginas/assistente.py",
+    "paginas/usuarios.py",
+    "paginas/minha_conta.py",
 ]
 
 
 @pytest.fixture
-def abrir(banco_exemplo, monkeypatch):
-    from core import db
+def abrir(banco_com_acesso, monkeypatch):
+    from core import auth, db
 
-    monkeypatch.setenv("POSTGRES_URL", banco_exemplo.replace("postgresql://", "postgresql+psycopg://", 1))
+    monkeypatch.setenv("POSTGRES_URL", banco_com_acesso.replace("postgresql://", "postgresql+psycopg://", 1))
+    monkeypatch.delenv("POSTGRES_URL_ACESSO", raising=False)
+    monkeypatch.setenv("LOGIN_DESATIVADO", "sim")  # aqui o foco são as telas, não o login
     db.engine.clear()
     db.consultar.clear()
+    auth._engine.clear()
 
     def _abrir(pagina):
         at = AppTest.from_file(str(RAIZ / pagina), default_timeout=90)
+        at.session_state["usuario"] = USUARIO_TESTE  # telas abertas direto, sem passar pelo app.py
         at.run()
         assert not at.exception, at.exception[0].value
         return at

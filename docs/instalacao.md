@@ -73,7 +73,30 @@ sudo docker compose exec -T plataforma python -c "from core import ia; print(ia.
 
 `IA_ENVIAR_RESULTADOS=nao` impede que os números saiam do servidor (a resposta em texto fica mais simples).
 
-## 7. Acesso
+## 7. Primeiro administrador
+
+Ninguém entra sem estar cadastrado. Crie o primeiro administrador; os demais usuários são
+cadastrados por ele na tela **Usuários**:
+
+```bash
+sudo docker compose exec plataforma python scripts/criar_admin.py --email nome@instituicao.edu.br --nome "Nome Completo"
+```
+
+A senha temporária aparece uma única vez e precisa ser trocada no primeiro acesso.
+
+## 8. Login com conta Microsoft (opcional)
+
+1. No Microsoft Entra ID, registre um aplicativo (contas só deste diretório) com URI de
+   redirecionamento do tipo **Web**: `https://ENDERECO-DA-PLATAFORMA/oauth2callback`
+   (para testes pelo túnel: `http://localhost:8501/oauth2callback`).
+2. Crie um segredo do cliente e preencha no `.env`: `MS_TENANT_ID`, `MS_CLIENT_ID`,
+   `MS_CLIENT_SECRET`, `MS_REDIRECT_URI` e `COOKIE_SECRET` (`openssl rand -hex 32`).
+3. Em `config/instituicao.toml`, `[acesso] dominios_microsoft` limita os domínios aceitos.
+4. `docker compose up -d`. O botão "Entrar com conta Microsoft" aparece sozinho.
+
+Mesmo com a conta Microsoft válida, a pessoa só entra se estiver cadastrada e ativa na tela Usuários.
+
+## 9. Acesso à rede
 
 A plataforma escuta na porta `8501`. Para publicar com um nome, veja `instalacao/nginx-plataforma.conf`.
 O banco só aceita conexões de dentro do servidor (`127.0.0.1:5433`).
