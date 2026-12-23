@@ -7,7 +7,7 @@ import time
 
 import streamlit as st
 
-from core import auth, config, db, ui
+from core import auth, config, db, ia, ui
 
 st.set_page_config(
     page_title=config.SIGLA,
@@ -30,6 +30,12 @@ if perfil == "tela":
 resumo = st.Page("paginas/painel.py", title="Resumo do ano", icon=":material/insights:", default=True)
 tv = [resumo]
 secoes = {"Visão geral": [resumo]}
+# Assistente de IA: para administradores e usuários (nunca na TV). Sem a chave da IA no servidor,
+# só o administrador vê a página, que avisa que ele ainda não foi ligado.
+if perfil == "admin" or (perfil == "usuario" and ia.configurada()):
+    secoes["Visão geral"].append(
+        st.Page("paginas/assistente.py", title="Assistente de consultas", icon=":material/forum:")
+    )
 if perfil != "tela":
     secoes["Consultas"] = [
         st.Page("paginas/balancete.py", title="Balancete", icon=":material/table_chart:"),
@@ -43,8 +49,7 @@ if config.EDUCACAO_ORIGEM:
     )
     secoes["Educação básica"] = [matriculas, inadimplencia]
     tv += [matriculas, inadimplencia]
-# Consulta livre, dicionário e assistente saíram do menu na 0.14.1 (menos caminhos até os dados);
-# o assistente volta, revisado, na 0.15.
+# Consulta livre e dicionário saíram do menu na 0.14.1 (menos caminhos até os dados).
 if perfil == "admin":
     secoes["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários", icon=":material/group:")]
 if perfil != "tela":

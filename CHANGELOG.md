@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.14.2] - 2026-12-23
+
+### Alterado
+- Assistente de consultas de volta ao menu (Visão geral), para administradores e usuários; nunca no perfil tela.
+  Sem a chave da IA no servidor, só o administrador vê a página, que avisa que falta configurar.
+
+### Adicionado
+- Acesso opcional do Power BI ao banco: `instalacao/compose.banco-rede.yml` (porta na rede ligada pelo `.env`),
+  `scripts/criar_leitura_bi.sh` (usuário `leitura_bi`, só leitura, sem o schema `acesso`) e
+  `scripts/liberar_ip_banco.sh` (só os IPs informados entram, e só com `leitura_bi`).
+
 ## [0.14.1] - 2026-12-22
 
 Segurança dos dados e telas de painel mais limpas.
