@@ -9,6 +9,6 @@ openpyxl>=3.1.5,<4
 databricks-sql-connector>=4.11,<5
 pyarrow>=26,<27
 databricks-sdk>=0.180,<1
-anthropic>=2.22,<3
+anthropic>=2.23.0,<3
 openai>=3.71,<4
 reportlab>=5.0.1,<6
