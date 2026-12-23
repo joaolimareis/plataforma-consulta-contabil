@@ -1,7 +1,7 @@
 # Versões mínimas = as testadas e auditadas (pip-audit) na versão 0.14.0.
 # O teto (<próxima versão principal) evita que uma atualização grande entre sem teste.
 streamlit[auth]>=1.68,<2
-pandas>=3.0.5,<4
+pandas>=3.1.2,<4
 sqlalchemy>=2.1.10,<3
 psycopg[binary]>=3.3.10,<4
 plotly>=7.2,<8
