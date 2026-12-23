@@ -2,7 +2,7 @@ import streamlit as st
 
 from core import db, exportar, filtros, ui
 
-ui.cabecalho("Balancete", "Saldo anterior, débitos, créditos e saldo atual por conta no mês de referência.")
+ui.cabecalho("Balancete")
 
 with st.container(border=True):
     c1, c2, c3, c4 = st.columns([4, 1, 1.3, 1.3])
@@ -35,7 +35,7 @@ with st.container(border=True):
     with c7:
         st.write("")
         ocultar_zeradas = st.checkbox("Ocultar contas sem saldo", value=True)
-    with st.expander("Mais filtros: conta, departamento, fundo, restrição e subconta"):
+    with st.expander("Mais filtros"):
         t1, t2, t3 = st.tabs(["Conta", "Departamento", "Fundo, restrição e subconta"])
         with t1:
             fc = filtros.contas("bal")
@@ -89,22 +89,29 @@ valores = ["saldo_anterior", "debitos", "creditos", "saldo_acumulado"]
 if ocultar_zeradas and not df.empty:
     df = df[(df[valores].fillna(0).abs() >= 0.005).any(axis=1)]
 
+NOTAS = """
+- **Saldo anterior**: soma de todos os lançamentos da conta até o fim do mês anterior ao de referência.
+- **Débitos do mês** e **Créditos do mês**: lançamentos do mês de referência; créditos aparecem negativos.
+- **Saldo atual** = saldo anterior + débitos + créditos.
+- Saldo **legal** usa os lançamentos oficiais; o saldo **gerencial** inclui os ajustes gerenciais.
+- Contas de natureza credora (receitas, passivo) ficam negativas: é a convenção do plano de contas.
+"""
 filtros.mostrar_resumo(flt)
 ui.totais(
     [
         ("Saldo anterior", df["saldo_anterior"].sum(), "moeda"),
         ("Débitos do mês", df["debitos"].sum(), "moeda"),
         ("Créditos do mês", df["creditos"].sum(), "moeda"),
-        ("Saldo atual", df["saldo_acumulado"].sum(), "moeda"),
+        ("Saldo atual", df["saldo_acumulado"].sum(), "moeda", None, "Saldo anterior + débitos + créditos."),
     ]
 )
+ui.como_calculado(NOTAS)
 
 if df.empty:
     st.info("Nenhuma conta com saldo para os filtros escolhidos.")
     st.stop()
 
 ui.tabela(df, valores)
-st.caption(f"{len(df)} linhas em {ui.MESES_LONGOS[mes - 1].lower()} de {ano}, saldo {base.lower()}.")
 resumo = (
     [
         f"Entidade {entidade}",
@@ -121,4 +128,5 @@ exportar.botoes(
     f"balancete_{entidade}_{ano}_{mes:02d}_{base.lower()}",
     resumo,
     valores,
+    notas=NOTAS,
 )

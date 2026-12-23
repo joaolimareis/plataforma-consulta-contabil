@@ -51,6 +51,60 @@ cd ~/plataforma-aasi && sh scripts/entrar_databricks.sh
 
 Para ver como foram as últimas cargas: `tail -50 /var/log/plataforma-sync.log`.
 
+Cada carga registra no log a abertura e o fechamento da conexão com o Databricks e quantas consultas fez:
+
+```
+Conexão com o Databricks aberta.
+...
+Conexão com o Databricks fechada: 45 consultas em 640s.
+```
+
+As tentativas das 06h e 07h, quando a das 05h deu certo, registram só `Já sincronizado hoje. Nada a fazer.`,
+sem conectar no Databricks. Para conferir que nenhuma carga ficou rodando: `sudo docker ps -a | grep sincronizacao`
+(não deve aparecer nada).
+
+### Botão "Buscar dados novos"
+
+Os administradores podem pedir uma carga pela barra do topo. O pedido fica na tabela `acesso.pedidos_carga` e o
+cron (a cada 5 minutos, `scripts/atender_pedidos.sh`) roda a carga. Regras: um pedido por vez e no máximo um a
+cada 2 horas. Pedidos recentes:
+
+```bash
+./scripts/psql.sh -c "SELECT * FROM acesso.pedidos_carga ORDER BY id DESC LIMIT 10"
+```
+
+## Alertas no Teams
+
+1. No canal do Teams: **...** → **Workflows** → modelo "Postar em um canal quando uma solicitação de webhook for
+   recebida". Copie o endereço gerado.
+2. No `.env` do servidor: `TEAMS_WEBHOOK_URL=<endereço>` (e, se quiser, `CERTIFICADO_HTTPS=<caminho do .crt>`).
+3. Teste: `sudo python3 scripts/alertas.py --teste`.
+4. Cron: linhas de `alertas.py` em `instalacao/crontab.txt`.
+
+## Cópia do banco
+
+`scripts/backup_banco.sh` (cron às 04h) guarda 7 dias em `backups/`. Como restaurar está no cabeçalho do script.
+Peça ao TI para copiar `backups/` para fora do servidor.
+
+## Segurança
+
+Veja `docs/seguranca.md` (o que protege os dados e o roteiro de incidente).
+
+## Modo TV
+
+Crie na tela **Usuários** um usuário de perfil **Tela (TV, só painéis)** e entre com ele na TV. O modo TV já
+vem ligado: sem menu, letras maiores, recarrega sozinho quando chegam dados novos e pode alternar entre
+Resumo do ano, Matrículas e Inadimplência (menu com as iniciais, no canto). Esse perfil não exporta nem pede
+cargas. O login dura `sessao_tela_horas` (padrão 24 h, em `config/instituicao.toml`).
+
+## Erros nas telas
+
+Quando uma tela falha, aparece um código (ex.: `A1B2C3D4`). O detalhe fica em `registros/erros.log`:
+
+```bash
+grep -A30 A1B2C3D4 registros/erros.log
+```
+
 ## Usuários
 
 Cadastro, perfis, desbloqueio e senhas temporárias ficam na tela **Usuários** (só administradores).
@@ -67,6 +121,18 @@ migrações novas, rode cada uma uma vez:
 
 ```bash
 ./scripts/psql.sh < scripts/migracoes/0002_renomear_coluna_log.sql
+```
+
+A 0005 (versão 0.14.1) cria o perfil "tela" (TV):
+
+```bash
+./scripts/psql.sh < scripts/migracoes/0005_perfil_tela.sql
+```
+
+A 0004 (versão 0.14.0) cria a fila do botão "Buscar dados novos":
+
+```bash
+./scripts/psql.sh < scripts/migracoes/0004_pedidos_de_carga.sql
 ```
 
 A 0003 recebe a senha do usuário de acesso:

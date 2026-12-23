@@ -94,6 +94,13 @@ def aplicar_migracao_acesso(url: str, senha: str = "senha-acesso-teste"):
         text=True,
     )
     assert r.returncode == 0, r.stderr
+    for arquivo in ("0004_pedidos_de_carga.sql", "0005_perfil_tela.sql"):
+        r = subprocess.run(
+            ["psql", url, "-v", "ON_ERROR_STOP=1", "-f", str(RAIZ / "scripts" / "migracoes" / arquivo)],
+            capture_output=True,
+            text=True,
+        )
+        assert r.returncode == 0, r.stderr
 
 
 @pytest.fixture

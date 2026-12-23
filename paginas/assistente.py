@@ -4,16 +4,13 @@ import streamlit as st
 
 from core import config, db, ia, ui
 
-ui.cabecalho(
-    "Assistente de consultas",
-    "Pergunte em português, como perguntaria a alguém da contabilidade. "
-    f"A resposta usa os dados do {config.SISTEMA_ORIGEM} copiados para este servidor.",
-)
+ui.cabecalho("Assistente de consultas")
 
 if not ia.configurada():
     st.info(
-        "O assistente ainda não foi configurado. O responsável técnico precisa informar o provedor "
-        "e a chave da IA no arquivo de configuração do servidor (IA_PROVEDOR e IA_CHAVE)."
+        "O assistente será ligado quando a chave da IA for configurada no servidor "
+        "(IA_PROVEDOR, IA_CHAVE e IA_MODELO no .env).",
+        icon=":material/hourglass_empty:",
     )
     st.stop()
 

@@ -12,9 +12,7 @@ import streamlit as st
 
 from core import db, exportar, filtros, ui
 
-ui.cabecalho(
-    "Orçado x realizado", "Orçamento comparado ao realizado nas contas com orçamento, acumulado até o mês escolhido."
-)
+ui.cabecalho("Orçado x realizado")
 
 with st.container(border=True):
     c1, c2, c3, c4 = st.columns([4, 1, 1.3, 1.3])
@@ -46,7 +44,7 @@ with st.container(border=True):
         situacao = st.multiselect(
             "Situação", ["Acima do orçado", "Dentro do orçado", "Sem orçamento"], placeholder="Todas as situações"
         )
-    with st.expander("Mais filtros: conta, departamento, fundo e restrição"):
+    with st.expander("Mais filtros"):
         t1, t2, t3 = st.tabs(["Conta", "Departamento", "Fundo e restrição"])
         with t1:
             fc = filtros.contas("orc", mostrar_grupo=False)
@@ -114,20 +112,28 @@ for g, nome in (("Receita", "Receitas"), ("Despesa", "Despesas")):
         itens += [
             (f"{nome} orçadas", o, "moeda"),
             (f"{nome} realizadas", r, "moeda"),
-            (f"Execução {nome.lower()}", e, "pct"),
+            (f"Execução {nome.lower()}", e, "pct", None, "Realizado ÷ orçado × 100."),
         ]
+NOTAS = """
+- **Orçado**: soma do orçamento das contas de receita e despesa, de janeiro até o mês escolhido.
+- **Realizado**: soma dos lançamentos das mesmas contas no mesmo período (saldo legal ou gerencial).
+- **Execução** = realizado ÷ orçado × 100. Acima de 100% nas despesas indica gasto maior que o previsto.
+- **Diferença** = realizado − orçado.
+- Valores em sentido natural: receitas e despesas positivas; contas redutoras (descontos, bolsas) negativas.
+"""
 filtros.mostrar_resumo(flt)
 if len(itens) == 6:
     ui.totais(itens[:3])
     ui.totais(itens[3:])
 else:
     ui.totais(itens)
+ui.como_calculado(NOTAS)
 
 # --- Evolução mensal -----------------------------------------------------------------
 ui.secao("Evolução mensal")
 mensal = df.groupby(["mes", "grupo"], as_index=False)[["orcado", "realizado"]].sum()
 fig = go.Figure()
-cores = {"Receita": ("#9CB6CF", ui.AZUL), "Despesa": ("#C9CFD6", "#5D6B78")}
+cores = {"Receita": (ui.CINZA_SERIE, ui.AZUL), "Despesa": ("#C9D2E0", ui.MARINHO)}
 for g in ("Receita", "Despesa"):
     m = mensal[mensal["grupo"] == g].sort_values("mes")
     if m.empty:
@@ -165,10 +171,6 @@ tab = tab.rename(columns={"contanome_br": "nome"})[
 
 ui.secao("Por conta")
 ui.tabela(tab, ["orcado", "realizado", "diferenca"], percentuais=["execucao"])
-st.caption(
-    "Valores em sentido natural: receitas e despesas positivas; contas redutoras (descontos, bolsas) "
-    'aparecem negativas. Para despesas, "Acima do orçado" indica gasto maior que o previsto.'
-)
 resumo = (
     [
         f"Entidade {entidade}",
@@ -186,4 +188,5 @@ exportar.botoes(
     resumo,
     ["orcado", "realizado", "diferenca"],
     ["execucao"],
+    notas=NOTAS,
 )

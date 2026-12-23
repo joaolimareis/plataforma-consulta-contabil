@@ -14,3 +14,14 @@
 
 # SERVIDOR EM UTC (05h, 06h e 07h de Brasília = 08h, 09h e 10h UTC)
 # 0 8,9,10 * * * cd /caminho/para/plataforma && docker compose run --rm sincronizacao >> /var/log/plataforma-sync.log 2>&1
+
+# Botão "Buscar dados novos" (administradores): confere a cada 5 minutos se há pedido.
+# Use o mesmo caminho da linha acima.
+*/5 * * * * /bin/sh /caminho/para/plataforma/scripts/atender_pedidos.sh >> /var/log/plataforma-sync.log 2>&1
+
+# Cópia do banco todo dia às 04h (antes da carga). Guarda 7 dias em backups/.
+0 4 * * * /bin/sh /caminho/para/plataforma/scripts/backup_banco.sh >> /var/log/plataforma-backup.log 2>&1
+
+# Alertas no Teams (TEAMS_WEBHOOK_URL no .env): resumo às 08h e verificação crítica a cada 15 min.
+0 8 * * * cd /caminho/para/plataforma && python3 scripts/alertas.py --resumo >> /var/log/plataforma-alertas.log 2>&1
+*/15 * * * * cd /caminho/para/plataforma && python3 scripts/alertas.py --criticos >> /var/log/plataforma-alertas.log 2>&1

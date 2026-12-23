@@ -2,6 +2,80 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.14.2] - 2026-12-23
+
+### Alterado
+- Assistente de consultas de volta ao menu (Visão geral), para administradores e usuários; nunca no perfil tela.
+  Sem a chave da IA no servidor, só o administrador vê a página, que avisa que falta configurar.
+
+### Adicionado
+- Acesso opcional do Power BI ao banco: `instalacao/compose.banco-rede.yml` (porta na rede ligada pelo `.env`),
+  `scripts/criar_leitura_bi.sh` (usuário `leitura_bi`, só leitura, sem o schema `acesso`) e
+  `scripts/liberar_ip_banco.sh` (só os IPs informados entram, e só com `leitura_bi`).
+
+## [0.14.1] - 2026-12-22
+
+Segurança dos dados e telas de painel mais limpas.
+
+### Segurança
+- Sem login, nenhum menu aparece (antes, o menu da sessão anterior continuava visível depois de sair).
+- Tela de entrada sem entidades nem nome do sistema de origem; mensagem de erro de login igual para e-mail
+  inexistente, senha errada e conta bloqueada, com o mesmo tempo de resposta (não revela quem tem acesso).
+- Consulta livre de tabelas, dicionário de dados e assistente saíram do menu (menos caminhos até os dados);
+  o assistente volta, revisado, na 0.15.
+- Perfil **tela** para a TV: só Resumo, Matrículas e Inadimplência, modo TV ligado, sem exportar e sem botões de
+  carga; sessão de `sessao_tela_horas` (padrão 24 h). Migração **0005**.
+- Exportações registradas (`acesso.registro`, evento `exportacao`) e marcadas com "Gerado por e-mail em data"
+  (Excel, PDF e propriedades do arquivo).
+- Alertas no Teams (`scripts/alertas.py`): resumo diário e alertas críticos (tentativas de login, administrador
+  alterado, carga parada, login do Databricks vencido, serviço fora do ar, disco, certificado). Só contagens.
+- Auditoria de segurança também diária nos pipelines; verificação da imagem Docker com Trivy; Dependabot.
+- Cabeçalhos de segurança no exemplo do Nginx (HSTS, proteção contra abertura em outro site, sem versão).
+- Cópia diária do banco (`scripts/backup_banco.sh`, 7 dias, só root).
+- Roteiro de incidente: `docs/seguranca.md`.
+- Ícone e logotipo da instituição em `assets/` (fora do Git): `scripts/gerar_icones.py`.
+
+### Alterado
+- Visual: azul institucional, página atual marcada em âmbar, título de página sem faixa, cartões com destaque,
+  comparação com o ano anterior e mini gráficos; Resultado, Matrículas e Inadimplência ganharam cartão principal.
+- Resumo do ano: linha do resultado mensal no gráfico e ranking de despesas por departamento.
+- Menos texto nas telas: sem descrições, legendas e explicações (a explicação dos cálculos fica no "ⓘ" dos
+  cartões e na aba Notas das exportações).
+
+## [0.14.0] - 2026-12-22
+
+Visual novo, pronto para ficar na TV do escritório, e carga mais controlada.
+
+### Adicionado
+- Visual "azul tecnológico" em todas as telas: menu no topo, faixa azul com o título, cartões de totais,
+  fontes Inter e Space Grotesk (servidas pela própria plataforma, sem buscar nada na internet), gráficos e
+  tabelas com a nova paleta.
+- Ícone próprio na aba do navegador e logotipo com a sigla; o nome "Streamlit" saiu do título e do menu.
+- Barra de status em todas as telas: quando o sistema contábil fechou e quando os dados foram copiados
+  (dia e hora), com ponto verde/amarelo, e botão **Atualizar tela**.
+- Botão **Buscar dados novos** (só administradores): pede uma carga ao servidor, que atende em até 5 minutos
+  (`scripts/atender_pedidos.sh`, cron a cada 5 min). Um pedido por vez e no máximo um a cada 2 horas.
+  Tabela `acesso.pedidos_carga` (migração 0004).
+- **Modo TV** (menu da conta): esconde o menu, aumenta as letras, recarrega sozinho quando chegam dados novos e
+  pode alternar entre Resumo do ano, Matrículas e Inadimplência a cada 1 a 10 minutos.
+- "Como estes números são calculados" nas telas de Resumo, Balancete, Razão, Orçado x realizado, Matrículas e
+  Inadimplência, e "como é calculado" nos cartões de totais.
+- Excel e PDF: aba/seção **Notas** com a explicação dos cálculos, "Página X de Y", números inteiros com separador
+  de milhar, data dos dados igual à da tela e ícone da plataforma quando não há logotipo da instituição.
+- Erro numa tela não derruba a plataforma: mostra um código (registrado em `registros/erros.log`) e, para
+  administradores, os detalhes técnicos.
+- Auditoria automática de vulnerabilidades das bibliotecas (`scripts/auditar_dependencias.sh`, pip-audit) nos
+  pipelines do Azure e do GitHub: falha conhecida quebra o build.
+- Log de cada carga mostra quando a conexão com o Databricks abriu, quando fechou e quantas consultas fez.
+
+### Alterado
+- Conexão com o Databricks: uma por carga, sempre fechada no fim (também os cursores), mesmo com erro.
+- Trava no banco impede duas cargas ao mesmo tempo (madrugada, botão ou manual).
+- Versões mínimas das bibliotecas fixadas nas versões testadas e auditadas, com teto na próxima versão principal.
+- Streamlit não consulta mais um site externo para descobrir o IP público ao iniciar (`browser.serverAddress`).
+- Tela de entrada no novo formato (painel azul-marinho e cartão de login).
+- Logs das bibliotecas do Databricks só mostram erros (o log da carga ficou legível).
+
 ## [0.13.0] - 2026-12-22
 
 Educação básica: matrículas, metas, inadimplência e recebimentos.

@@ -28,7 +28,10 @@ from core import config
 MAX_FALHAS = 5
 BLOQUEIO = timedelta(minutes=15)
 SESSAO_MAXIMA = timedelta(hours=10)
-PERFIS = {"admin": "Administrador", "usuario": "Usuário"}
+PERFIS = {"admin": "Administrador", "usuario": "Usuário", "tela": "Tela (TV, só painéis)"}
+# Hash de uma senha qualquer: conferido quando o e-mail não existe, para a resposta levar o mesmo
+# tempo e não revelar quais e-mails estão cadastrados.
+_HASH_FICTICIO = "scrypt$16384$8$1$" + "00" * 16 + "$" + "00" * 32
 METODOS = {"ambos": "Microsoft e senha", "microsoft": "Só Microsoft", "senha": "Só senha"}
 
 
@@ -163,15 +166,18 @@ def desbloquear(email: str, autor: str):
 def entrar_com_senha(email: str, senha: str) -> tuple[dict | None, str | None]:
     """Devolve (usuário, None) se deu certo, ou (None, mensagem de erro)."""
     email = (email or "").strip().lower()
-    generica = "E-mail ou senha incorretos."
+    # Mesma mensagem para e-mail inexistente, senha errada e conta bloqueada: não revela quem tem acesso
+    generica = "E-mail ou senha incorretos. Após 5 tentativas erradas, o acesso fica bloqueado por 15 minutos."
     u = buscar_usuario(email) if email else None
     if not u or not u["ativo"] or u["metodo"] == "microsoft":
+        conferir_senha(senha or "", _HASH_FICTICIO)  # mesmo tempo de resposta
         registrar(email, "falha_login", "usuário inexistente, inativo ou sem login por senha")
         return None, generica
     agora = datetime.now()
     if u["bloqueado_ate"] and u["bloqueado_ate"] > agora:
-        minutos = int((u["bloqueado_ate"] - agora).total_seconds() // 60) + 1
-        return None, f"Acesso bloqueado por excesso de tentativas. Tente de novo em {minutos} min."
+        conferir_senha(senha or "", _HASH_FICTICIO)
+        registrar(email, "falha_login", "tentativa durante bloqueio")
+        return None, generica
     if not conferir_senha(senha, u["senha_hash"]):
         falhas = (u["falhas"] or 0) + 1
         bloqueio = agora + BLOQUEIO if falhas >= MAX_FALHAS else None
@@ -180,8 +186,6 @@ def entrar_com_senha(email: str, senha: str) -> tuple[dict | None, str | None]:
             {"f": 0 if bloqueio else falhas, "b": bloqueio, "e": email},
         )
         registrar(email, "falha_login", "senha incorreta" + (" (bloqueado)" if bloqueio else ""))
-        if bloqueio:
-            return None, "Muitas tentativas erradas. O acesso foi bloqueado por 15 minutos."
         return None, generica
     _executar(
         "UPDATE acesso.usuarios SET falhas = 0, bloqueado_ate = NULL, ultimo_acesso = now() WHERE email = :e",
@@ -214,11 +218,11 @@ def entrar_com_microsoft() -> tuple[dict | None, str | None]:
     dominio = email.rsplit("@", 1)[-1] if email else ""
     if config.DOMINIOS_MICROSOFT and dominio not in config.DOMINIOS_MICROSOFT:
         registrar(email, "falha_login", "microsoft: domínio não permitido")
-        return None, f"A conta {email} não é de um domínio permitido."
+        return None, "Esta conta Microsoft não tem acesso a esta plataforma."
     u = buscar_usuario(email) if email else None
     if not u or not u["ativo"] or u["metodo"] == "senha":
         registrar(email, "falha_login", "microsoft: usuário não cadastrado ou inativo")
-        return None, f"A conta {email} não tem acesso a esta plataforma. Peça a liberação a um administrador."
+        return None, "Esta conta Microsoft não tem acesso a esta plataforma. Peça a liberação a um administrador."
     _executar("UPDATE acesso.usuarios SET ultimo_acesso = now() WHERE email = :e", {"e": email})
     registrar(email, "login", "microsoft")
     return u, None
@@ -227,9 +231,16 @@ def entrar_com_microsoft() -> tuple[dict | None, str | None]:
 # ---------------------------------------------------------------------------
 # Sessão
 # ---------------------------------------------------------------------------
+def duracao_sessao(perfil: str | None) -> timedelta:
+    """A TV (perfil tela) fica logada mais tempo; os demais, no máximo 10 horas."""
+    if perfil == "tela":
+        return timedelta(hours=config.SESSAO_TELA_HORAS)
+    return SESSAO_MAXIMA
+
+
 def usuario_atual() -> dict | None:
     u = st.session_state.get("usuario")
-    if u and datetime.now() - u["desde"] > SESSAO_MAXIMA:
+    if u and datetime.now() - u["desde"] > duracao_sessao(u.get("perfil")):
         sair("sessão expirada")
         return None
     return u
@@ -254,6 +265,20 @@ def sair(motivo: str = "logout"):
         st.logout()
 
 
+def precisa_entrar() -> bool:
+    """Ninguém logado (ou falta trocar a senha temporária): só a tela de entrada aparece, sem menu."""
+    if os.environ.get("LOGIN_DESATIVADO", "").lower() == "sim":
+        exigir_login()  # cria o usuário de desenvolvimento
+        return False
+    u = usuario_atual()
+    return not u or bool(u.get("trocar_senha"))
+
+
+def perfil() -> str | None:
+    u = st.session_state.get("usuario")
+    return u["perfil"] if u else None
+
+
 def eh_admin() -> bool:
     u = st.session_state.get("usuario")
     return bool(u and u["perfil"] == "admin")
@@ -264,13 +289,50 @@ def eh_admin() -> bool:
 # ---------------------------------------------------------------------------
 _CSS_LOGIN = """
 <style>
-[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none; }
-.login-marca { text-align: center; margin: 7vh 0 1.2rem 0; }
-.login-marca .s { font-size: 1.9rem; font-weight: 700; color: #17324D; letter-spacing: .02em; }
-.login-marca .n { color: #5D6B78; font-size: .95rem; margin-top: .2rem; }
-.login-ou { text-align: center; color: #5D6B78; font-size: .8rem; margin: .6rem 0; }
+[data-testid="stMainBlockContainer"] { padding-top: 5rem; }
+.login-painel {
+    position: relative; overflow: hidden; background: #003B6F; color: #fff; border-radius: 12px;
+    padding: 3rem 2.75rem; min-height: 32rem; display: flex; flex-direction: column; justify-content: center;
+}
+.login-painel svg.fundo { position: absolute; right: -150px; bottom: -110px; }
+.login-marca { position: relative; width: 72px; height: 72px; margin-bottom: 1.4rem; }
+.login-painel h1 { position: relative; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 3.2rem;
+                   line-height: 1.12; font-weight: 700; color: #fff; margin: 0 0 1rem; padding: 0; }
+.login-painel p { position: relative; color: #BFD0E4; font-size: 1.1rem; line-height: 1.6; margin: 0 0 1.2rem; }
+.login-painel ul { position: relative; list-style: none; padding: 0; margin: 0; color: #E4ECFB; font-size: .92rem; }
+.login-painel li { margin: .45rem 0; }
+.login-painel li::before { content: "✓"; color: #2BC48A; font-weight: 700; margin-right: .6rem; }
+.login-titulo { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 1.6rem; font-weight: 600;
+                color: #0E1A2B; margin: 0 0 .2rem; }
+.login-sub { color: #5B6B85; font-size: .9rem; margin: 0 0 .8rem; }
+.login-ou { text-align: center; color: #5B6B85; font-size: .82rem; margin: .7rem 0; }
+.login-rodape { color: #5B6B85; font-size: .82rem; margin-top: .6rem; }
 </style>
 """
+
+_FUNDO_LOGIN = (
+    '<svg class="fundo" width="520" height="520" viewBox="0 0 560 560" aria-hidden="true">'
+    '<g fill="none" stroke="#1D5288" stroke-width="2"><path d="M280 40l170 98v196l-170 98-170-98V138z"/>'
+    '<path d="M280 120l100 58v116l-100 58-100-58V178z"/></g></svg>'
+)
+
+
+def _painel_login():
+    """Painel à esquerda da tela de entrada. Antes do login não aparece nenhum dado (entidades, sistemas)."""
+    import base64
+    import html as _html
+    from pathlib import Path
+
+    marca = ""
+    icone = Path(__file__).resolve().parents[1] / "assets" / "favicon.png"
+    if icone.exists():
+        marca = f'<img class="login-marca" src="data:image/png;base64,{base64.b64encode(icone.read_bytes()).decode()}">'
+    st.markdown(
+        f'<div class="login-painel">{_FUNDO_LOGIN}{marca}'
+        f"<h1>{_html.escape(config.SIGLA)}</h1>"
+        f"<p>{_html.escape(config.SISTEMA)}</p></div>",
+        unsafe_allow_html=True,
+    )
 
 
 def exigir_login():
@@ -308,17 +370,19 @@ def exigir_login():
 
 def _tela(erro_microsoft: str | None = None):
     st.markdown(_CSS_LOGIN, unsafe_allow_html=True)
-    _, meio, _ = st.columns([1, 1.2, 1])
+    esquerda, _, meio, _ = st.columns([1.15, 0.12, 0.9, 0.15], vertical_alignment="center")
+    with esquerda:
+        _painel_login()
     with meio:
         st.markdown(
-            f'<div class="login-marca"><div class="s">{config.SIGLA}</div><div class="n">{config.SISTEMA}</div></div>',
+            '<div class="login-titulo">Entrar</div><div class="login-sub">Use a sua conta da instituição.</div>',
             unsafe_allow_html=True,
         )
         if not acesso_configurado():
-            st.error("O controle de acesso ainda não foi instalado no banco (migração 0003).")
+            st.error("A plataforma ainda não foi configurada. Fale com o administrador.")
             return
         if not existe_admin():
-            st.warning("Nenhum administrador cadastrado. Crie o primeiro com scripts/criar_admin.py no servidor.")
+            st.warning("A plataforma ainda não foi configurada. Fale com o administrador.")
             return
         with st.container(border=True):
             if microsoft_configurado():
@@ -334,7 +398,7 @@ def _tela(erro_microsoft: str | None = None):
                         args=("microsoft",),
                     )
                 if config.LOGIN_SENHA:
-                    st.markdown('<div class="login-ou">ou entre com e-mail e senha</div>', unsafe_allow_html=True)
+                    st.markdown('<div class="login-ou">ou com e-mail e senha</div>', unsafe_allow_html=True)
             if config.LOGIN_SENHA:
                 with st.form("login_senha", border=False):
                     email = st.text_input(
@@ -350,7 +414,10 @@ def _tela(erro_microsoft: str | None = None):
                         _iniciar_sessao(u, "senha")
                         st.rerun()
                     st.error(erro)
-        st.caption("Acesso restrito. Para solicitar acesso, fale com o administrador da plataforma.")
+        st.markdown(
+            '<div class="login-rodape">Ainda não tem acesso? Peça ao administrador da plataforma.</div>',
+            unsafe_allow_html=True,
+        )
 
 
 def _exigir_troca_de_senha():
@@ -358,12 +425,11 @@ def _exigir_troca_de_senha():
     if not u.get("trocar_senha"):
         return
     st.markdown(_CSS_LOGIN, unsafe_allow_html=True)
-    _, meio, _ = st.columns([1, 1.2, 1])
+    esquerda, _, meio, _ = st.columns([1.15, 0.12, 0.9, 0.15], vertical_alignment="center")
+    with esquerda:
+        _painel_login()
     with meio:
-        st.markdown(
-            f'<div class="login-marca"><div class="s">{config.SIGLA}</div><div class="n">Defina sua senha</div></div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="login-titulo">Defina sua senha</div>', unsafe_allow_html=True)
         with st.container(border=True):
             st.write(f"Olá, {u['nome']}. Você entrou com uma senha temporária. Escolha uma senha nova para continuar.")
             with st.form("trocar_senha", border=False):

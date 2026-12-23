@@ -39,6 +39,7 @@ IGNORAR = config.IGNORAR
 TABELA_CONTROLE = config.TABELA_CONTROLE
 MAX_LINHAS_POR_TABELA = config.MAX_LINHAS_POR_TABELA
 LOTE = 50_000  # linhas baixadas por vez
+TRAVA = 73519  # número da trava no PostgreSQL que impede duas cargas ao mesmo tempo
 
 # Índices criados a cada carga (deixam as consultas da plataforma rápidas)
 INDICES = {
@@ -197,6 +198,47 @@ def conectar_databricks(entrar: bool = False):
             f"O login salvo do Databricks não pôde ser renovado ({str(e)[:300]}). "
             "Faça o login de novo com scripts/entrar_databricks.sh."
         ) from e
+
+
+class _CursorContado:
+    """Cursor da origem que conta as consultas (para o log mostrar quantas cada carga fez)."""
+
+    def __init__(self, cursor, contador):
+        self._cursor = cursor
+        self._contador = contador
+
+    def execute(self, *a, **k):
+        self._contador[0] += 1
+        return self._cursor.execute(*a, **k)
+
+    def __getattr__(self, nome):
+        return getattr(self._cursor, nome)
+
+
+@contextlib.contextmanager
+def sessao_origem(conectar_origem, entrar=False):
+    """Abre UMA conexão com a origem para a carga inteira e garante que ela seja fechada,
+    mesmo se a carga falhar no meio. O log registra a abertura, o fechamento e o nº de consultas."""
+    t0 = time.time()
+    contador = [0]
+    db = conectar_origem(entrar=True) if entrar else conectar_origem()
+    log.info("Conexão com o Databricks aberta.")
+    cursores = []
+
+    def novo_cursor():
+        c = db.cursor()
+        cursores.append(c)
+        return _CursorContado(c, contador)
+
+    try:
+        yield novo_cursor
+    finally:
+        for c in cursores:
+            with contextlib.suppress(Exception):
+                c.close()
+        with contextlib.suppress(Exception):
+            db.close()
+        log.info("Conexão com o Databricks fechada: %d consultas em %.0fs.", contador[0], time.time() - t0)
 
 
 def conectar_postgres():
@@ -429,12 +471,19 @@ def registrar(pg, origem_em, tabelas, linhas, segundos, status, erro=None):
 def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # Esconde as mensagens internas da biblioteca ("POST request... OK" a cada 5 segundos)
-    for nome in ("databricks", "urllib3"):
-        logging.getLogger(nome).setLevel(logging.WARNING)
+    _silenciar_bibliotecas()
     # O endereço de login (modo navegador) continua aparecendo
     logging.getLogger("databricks.sql.auth.oauth").setLevel(logging.INFO)
     inicio = time.time()
     pg = conectar_postgres()
+    with pg.cursor() as cur:  # uma carga por vez (madrugada, pedido do botão, manual)
+        cur.execute("SELECT pg_try_advisory_lock(%s)", (TRAVA,))
+        livre = cur.fetchone()[0]
+    pg.commit()
+    if not livre:
+        log.info("Outra carga já está em andamento. Nada a fazer agora.")
+        pg.close()
+        return
     origem_em, n_tabelas, n_linhas = None, 0, 0
     pulou = []
     avisos = []
@@ -459,7 +508,8 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
             log.info("Já sincronizado hoje. Nada a fazer.")
             return
 
-        with conectar_origem(entrar=True) if entrar else conectar_origem() as db, db.cursor() as cur_db:
+        with sessao_origem(conectar_origem, entrar) as novo_cursor:
+            cur_db = novo_cursor()
             origem_em = conferir_atualizacao(cur_db, forcar)
             dicionario = []
 
@@ -480,7 +530,7 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
                         pulou.append(tabela)
                         with contextlib.suppress(Exception):
                             cur_db.close()
-                        cur_db = db.cursor()  # cancela a consulta no Databricks e segue
+                        cur_db = novo_cursor()  # cancela a consulta no Databricks e segue
                         continue
                     publicar(pg, destino, tabela)
                     n_tabelas += 1
@@ -536,8 +586,57 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
         pg.close()
 
 
+def atender_pedidos(conectar_origem=conectar_databricks):
+    """Atende o botão "Buscar dados novos": roda a carga se houver pedido pendente."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    pg = conectar_postgres()
+    try:
+        with pg.cursor() as cur:
+            cur.execute("SELECT to_regclass('acesso.pedidos_carga') IS NOT NULL")
+            if not cur.fetchone()[0]:
+                return
+            cur.execute(
+                """SELECT id, pedido_por FROM acesso.pedidos_carga WHERE situacao = 'pendente'
+                   ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"""
+            )
+            pedido = cur.fetchone()
+            if not pedido:
+                pg.rollback()
+                return
+            cur.execute(
+                "UPDATE acesso.pedidos_carga SET situacao = 'em andamento', iniciado_em = now() WHERE id = %s",
+                (pedido[0],),
+            )
+        pg.commit()
+        log.info("Pedido de carga %s, feito por %s.", pedido[0], pedido[1])
+        try:
+            main(forcar=True, conectar_origem=conectar_origem)
+            situacao, mensagem = "concluido", None
+        except Exception as e:
+            situacao, mensagem = "erro", str(e)[:500]
+        with pg.cursor() as cur:
+            cur.execute(
+                "UPDATE acesso.pedidos_carga SET situacao = %s, concluido_em = now(), mensagem = %s WHERE id = %s",
+                (situacao, mensagem, pedido[0]),
+            )
+        pg.commit()
+    finally:
+        pg.close()
+
+
+def _silenciar_bibliotecas():
+    # Sem as mensagens internas ("POST request... OK" a cada 5 segundos) e sem os avisos de
+    # lentidão/tentativa do download, que trazem endereços temporários de acesso aos arquivos.
+    for nome in ("databricks", "urllib3"):
+        logging.getLogger(nome).setLevel(logging.ERROR)
+
+
 if __name__ == "__main__":
     try:
-        main(forcar="--forcar" in sys.argv, entrar="--entrar" in sys.argv)
+        if "--pedidos" in sys.argv:
+            _silenciar_bibliotecas()
+            atender_pedidos()
+        else:
+            main(forcar="--forcar" in sys.argv, entrar="--entrar" in sys.argv)
     except Exception:
         sys.exit(1)

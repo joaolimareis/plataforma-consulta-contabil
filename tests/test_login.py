@@ -48,7 +48,7 @@ def _entrar(at, email, senha):
 
 def test_sem_administrador_mostra_instrucao(ambiente):
     at = _app()
-    assert any("Nenhum administrador" in w.value for w in at.warning)
+    assert any("ainda não foi configurada" in w.value for w in at.warning)
 
 
 def test_login_com_senha_e_saida(ambiente):
@@ -106,3 +106,31 @@ def test_menu_de_administracao_so_para_admin(ambiente):
     pagina.session_state["usuario"] = at.session_state["usuario"]
     pagina.run()
     assert any("só para administradores" in e.value for e in pagina.error)
+
+
+def test_sem_login_nao_ha_menu_nem_dados(ambiente):
+    _criar(ambiente, "admin@instituicao.edu.br")
+    at = _app()
+    texto = " ".join(m.value for m in at.markdown)
+    assert "Entrar" in texto
+    for proibido in ("Resumo do ano", "Balancete", "Entidades", "Administração"):
+        assert proibido not in texto, proibido
+    # depois de sair, o menu da sessão anterior também some
+    at = _entrar(at, "admin@instituicao.edu.br", "Senha-Inicial-1")
+    assert "usuario" in at.session_state
+    from core import auth as _auth  # noqa: F401
+
+    at.session_state["usuario"] = None
+    del at.session_state["usuario"]
+    at.run()
+    assert not any("Resumo do ano" in m.value for m in at.markdown)
+
+
+def test_perfil_tela_so_ve_paineis_e_nao_exporta(ambiente):
+    _criar(ambiente, "admin@instituicao.edu.br")
+    _criar(ambiente, "tv@instituicao.edu.br", perfil="tela")
+    at = _entrar(_app(), "tv@instituicao.edu.br", "Senha-Inicial-1")
+    assert at.session_state["usuario"]["perfil"] == "tela"
+    assert at.session_state["modo_tv"] is True
+    assert not at.get("download_button")  # sem Excel/PDF
+    assert auth.duracao_sessao("tela") > auth.duracao_sessao("usuario")

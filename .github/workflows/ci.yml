@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "0 9 * * *"  # auditoria diária (06h de Brasília)
 
 jobs:
   testes:
@@ -28,5 +30,9 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
+      - name: Vulnerabilidades conhecidas nas bibliotecas (pip-audit)
+        run: sh scripts/auditar_dependencias.sh
+      - name: Vulnerabilidades na imagem Docker (Trivy)
+        run: sh scripts/auditar_imagem.sh
       - name: Testes
         run: pytest

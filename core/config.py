@@ -67,6 +67,8 @@ EXEMPLO_PREFIXO_DEPARTAMENTO: str = _ui.get("exemplo_prefixo_departamento", "Ex.
 _acesso = _cfg.get("acesso", {})
 DOMINIOS_MICROSOFT: list[str] = [d.lower() for d in _acesso.get("dominios_microsoft", [])]
 LOGIN_SENHA: bool = bool(_acesso.get("login_senha", True))
+# Quanto tempo a TV (usuário de perfil "tela") fica logada antes de pedir a senha de novo
+SESSAO_TELA_HORAS: int = int(_acesso.get("sessao_tela_horas", 24))
 
 # Assistente de consultas
 _ia = _cfg.get("ia", {})

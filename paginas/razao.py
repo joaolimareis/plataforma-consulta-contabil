@@ -6,7 +6,7 @@ from core import db, exportar, filtros, ui
 
 LIMITE = 50_000
 
-ui.cabecalho("Razão", "Lançamentos contábeis da entidade no período. Até 50 mil lançamentos por consulta.")
+ui.cabecalho("Razão")
 
 with st.container(border=True):
     c1, c2 = st.columns([3, 2])
@@ -54,6 +54,12 @@ df = db.consultar(
     {"e": entidade, "ini": inicio, "fim": fim, "lim": LIMITE, **flt.params},
 )
 
+NOTAS = """
+- Cada linha é um lançamento contábil (item do lote) da entidade no período.
+- **Débitos** e **Créditos** separam o valor pelo sentido; créditos aparecem negativos.
+- **Lotes**: combinações distintas de tipo e número de lote.
+- A consulta traz no máximo 50.000 lançamentos; acima disso, use mais filtros.
+"""
 filtros.mostrar_resumo(flt)
 ui.totais(
     [
@@ -76,7 +82,6 @@ ui.tabela(
     altura=560,
     column_config={"Data": st.column_config.DateColumn(format="DD/MM/YYYY")},
 )
-st.caption(f"Período de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}.")
 resumo = [f"Entidade {entidade}", f"Período {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}"] + flt.resumo
 exportar.botoes(
     df,
@@ -84,4 +89,5 @@ exportar.botoes(
     f"razao_{entidade}_{inicio:%Y%m%d}_{fim:%Y%m%d}",
     resumo,
     ["valor", "debito", "credito"],
+    notas=NOTAS,
 )

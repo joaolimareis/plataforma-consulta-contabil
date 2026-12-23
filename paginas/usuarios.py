@@ -10,7 +10,7 @@ if not auth.eh_admin():
     st.stop()
 
 eu = auth.usuario_atual()["email"]
-ui.cabecalho("Usuários", "Quem pode entrar na plataforma, com qual perfil e por qual forma de login.")
+ui.cabecalho("Usuários")
 
 aba_lista, aba_novo, aba_registro = st.tabs(["Usuários cadastrados", "Adicionar usuário", "Registro de acessos"])
 

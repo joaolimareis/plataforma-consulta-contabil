@@ -105,6 +105,10 @@ class CursorFalso:
 class ConexaoFalsa:
     def __init__(self, url_origem: str, status_controle: str = "SUCCEEDED"):
         self.url, self.status = url_origem, status_controle
+        self.fechada = False
+
+    def close(self):
+        self.fechada = True
 
     def cursor(self):
         return CursorFalso(self.url, self.status)

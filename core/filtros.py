@@ -324,5 +324,5 @@ def lancamentos(chave: str, entidade: str) -> Filtro:
 
 
 def mostrar_resumo(filtro: Filtro):
-    if filtro.resumo:
-        st.caption("Filtros aplicados: " + "; ".join(filtro.resumo) + ".")
+    """Mantida por compatibilidade: os filtros já aparecem no próprio bloco de filtros (tela limpa)."""
+    return None
