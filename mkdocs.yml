@@ -1,0 +1,57 @@
+# Documentação como código (Docs-as-Code): os textos ficam em docs/, em Markdown, versionados junto com o
+# código e revisados no mesmo PR. O pipeline gera o site (e a versão para PDF) a cada mudança.
+#   pip install -r requirements-docs.txt
+#   mkdocs serve        -> http://127.0.0.1:8000 (prévia enquanto escreve)
+#   mkdocs build        -> pasta site/ (o que o pipeline publica)
+site_name: Plataforma de Consulta Contábil
+docs_dir: docs
+site_dir: site
+strict: true
+hooks:
+  - scripts/docs_hook.py
+theme:
+  name: material
+  language: pt-BR
+  font: false   # fontes do sistema: o site não busca nada na internet (Google Fonts)
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+  palette:
+    primary: indigo
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+# Mermaid local (scripts/preparar_docs.sh), para os diagramas funcionarem sem internet
+extra_javascript:
+  - javascripts/mermaid.min.js
+plugins:
+  - search:
+      lang: pt
+  - print-site:
+      add_to_navigation: true
+      print_page_title: "Documento completo (para PDF)"
+      add_cover_page: true
+      cover_page_template: "docs/assets/capa.tpl"
+      add_table_of_contents: true
+      enumerate_headings: false
+nav:
+  - Início: index.md
+  - Arquitetura: arquitetura.md
+  - Instalação no servidor: instalacao.md
+  - Operação do dia a dia: operacao.md
+  - Segurança e incidentes: seguranca.md
+  - Power BI: power-bi.md
+  - Como manter esta documentação: documentacao.md
+  - Histórico de versões: versoes.md

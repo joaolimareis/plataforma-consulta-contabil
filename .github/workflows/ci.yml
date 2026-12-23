@@ -36,3 +36,27 @@ jobs:
         run: sh scripts/auditar_imagem.sh
       - name: Testes
         run: pytest
+
+  documentacao:
+    # Docs-as-Code: gera o site da documentação (falha em link quebrado) e guarda como artefato
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements-docs.txt
+      - name: Mermaid local (site funciona sem internet)
+        run: sh scripts/preparar_docs.sh
+      - name: Gerar o site
+        run: mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: documentacao-site
+          path: site/
+          retention-days: 90

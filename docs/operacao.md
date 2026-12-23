@@ -32,7 +32,7 @@ Uma aba por entidade; aguenta centenas de milhares de linhas.
 O servidor é um clone do repositório. Para instalar uma versão nova:
 
 ```bash
-cd ~/plataforma-aasi
+cd <pasta da plataforma>
 git pull
 sudo docker compose up -d --build
 ```
@@ -46,7 +46,7 @@ A carga roda de madrugada pelo cron (`instalacao/crontab.txt`). Se os administra
 porta 8020 aberto:
 
 ```bash
-cd ~/plataforma-aasi && sh scripts/entrar_databricks.sh
+cd <pasta da plataforma> && sh scripts/entrar_databricks.sh
 ```
 
 Para ver como foram as últimas cargas: `tail -50 /var/log/plataforma-sync.log`.

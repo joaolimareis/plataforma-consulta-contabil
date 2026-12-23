@@ -15,3 +15,6 @@ credenciais/
 
 # Cópias do banco: nunca entram na imagem
 backups/
+
+# Site gerado da documentação (mkdocs build)
+site/

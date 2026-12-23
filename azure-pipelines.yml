@@ -44,3 +44,16 @@ steps:
       for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 2; done
       pytest
     displayName: Testes
+
+  # Docs-as-Code: gera o site da documentação (falha em link quebrado) e publica como artefato
+  - script: |
+      pip install -r requirements-docs.txt
+      sh scripts/preparar_docs.sh
+      NO_MKDOCS_2_WARNING=1 mkdocs build --strict
+    displayName: Documentação (mkdocs)
+
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: site
+      artifact: documentacao-site
+    displayName: Publicar o site da documentação
