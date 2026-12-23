@@ -2,7 +2,11 @@
 .env
 .streamlit/secrets.toml
 config/instituicao.toml
-assets/logo.png
+# Marca da instituição (logo e ícone da aba): só no servidor, nunca no repositório público
+assets/*.png
+
+# Cópias do banco (têm dados): só no servidor
+backups/
 
 # Gerados em execução
 registros/

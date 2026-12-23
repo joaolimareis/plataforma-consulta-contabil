@@ -3,6 +3,15 @@ trigger:
   branches:
     include: ["*"]
 
+# Também todo dia às 06h (Brasília), mesmo sem mudança no código: falhas novas em bibliotecas são
+# anunciadas depois que o código foi escrito. Se falhar, o Azure DevOps avisa por e-mail.
+schedules:
+  - cron: "0 9 * * *"
+    displayName: Auditoria diária de segurança
+    branches:
+      include: [main]
+    always: true
+
 pool:
   vmImage: ubuntu-latest
 
@@ -27,6 +36,9 @@ steps:
 
   - script: sh scripts/auditar_dependencias.sh
     displayName: Vulnerabilidades conhecidas nas bibliotecas (pip-audit)
+
+  - script: sh scripts/auditar_imagem.sh
+    displayName: Vulnerabilidades na imagem Docker (Trivy)
 
   - script: |
       for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 2; done

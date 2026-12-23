@@ -10,29 +10,32 @@ import streamlit as st
 from core import auth, config, db, ui
 
 st.set_page_config(
-    page_title=f"{config.SIGLA} · {config.SISTEMA}",
-    page_icon="static/favicon.png",
+    page_title=config.SIGLA,
+    page_icon=ui.icone(),
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 st.logo(ui.logo(), size="large")
-
 ui.aplicar_estilo()
-auth.exigir_login()  # para aqui até a pessoa entrar
+
+if auth.precisa_entrar():
+    # Sem login, o menu não aparece (nem o de uma sessão anterior): só a tela de entrada.
+    st.navigation([st.Page(auth.exigir_login, title="Entrar", url_path="entrar")], position="hidden").run()
+    st.stop()
+
+perfil = auth.perfil()
+if perfil == "tela":
+    st.session_state.setdefault("modo_tv", True)
 
 resumo = st.Page("paginas/painel.py", title="Resumo do ano", icon=":material/insights:", default=True)
-secoes = {
-    "Visão geral": [
-        resumo,
-        st.Page("paginas/assistente.py", title="Assistente de consultas", icon=":material/forum:"),
-    ],
-    "Consultas": [
+tv = [resumo]
+secoes = {"Visão geral": [resumo]}
+if perfil != "tela":
+    secoes["Consultas"] = [
         st.Page("paginas/balancete.py", title="Balancete", icon=":material/table_chart:"),
         st.Page("paginas/razao.py", title="Razão", icon=":material/receipt_long:"),
         st.Page("paginas/orcado_realizado.py", title="Orçado x realizado", icon=":material/compare_arrows:"),
-    ],
-}
-tv = [resumo]
+    ]
 if config.EDUCACAO_ORIGEM:
     matriculas = st.Page("paginas/matriculas.py", title="Matrículas e metas", icon=":material/school:")
     inadimplencia = st.Page(
@@ -40,13 +43,12 @@ if config.EDUCACAO_ORIGEM:
     )
     secoes["Educação básica"] = [matriculas, inadimplencia]
     tv += [matriculas, inadimplencia]
-secoes["Dados"] = [
-    st.Page("paginas/explorador.py", title="Consulta livre de tabelas", icon=":material/dataset:"),
-    st.Page("paginas/dicionario.py", title="Dicionário de dados", icon=":material/menu_book:"),
-]
-if auth.eh_admin():
+# Consulta livre, dicionário e assistente saíram do menu na 0.14.1 (menos caminhos até os dados);
+# o assistente volta, revisado, na 0.15.
+if perfil == "admin":
     secoes["Administração"] = [st.Page("paginas/usuarios.py", title="Usuários", icon=":material/group:")]
-secoes["Conta"] = [st.Page("paginas/minha_conta.py", title="Minha conta", icon=":material/person:")]
+if perfil != "tela":
+    secoes["Conta"] = [st.Page("paginas/minha_conta.py", title="Minha conta", icon=":material/person:")]
 
 pagina = st.navigation(secoes, position="top")
 

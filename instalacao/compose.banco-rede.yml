@@ -1,0 +1,10 @@
+# Opcional: abre o banco para a rede interna (ex.: Power BI), além do acesso local.
+# Ligar no .env do servidor:
+#   COMPOSE_FILE=docker-compose.yml:instalacao/compose.proxy.yml:instalacao/compose.banco-rede.yml
+#   IP_BANCO_REDE=<IP do servidor na rede>
+# ANTES de ligar: crie o usuário só de leitura (scripts/criar_leitura_bi.sh) e libere só os IPs que
+# podem entrar (scripts/liberar_ip_banco.sh). Peça ao TI para liberar a porta no firewall só para esses IPs.
+services:
+  banco:
+    ports:
+      - "${IP_BANCO_REDE:?defina IP_BANCO_REDE no .env}:${PORTA_BANCO:-5433}:5432"

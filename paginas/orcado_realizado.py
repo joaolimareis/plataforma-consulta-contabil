@@ -12,9 +12,7 @@ import streamlit as st
 
 from core import db, exportar, filtros, ui
 
-ui.cabecalho(
-    "Orçado x realizado", "Orçamento comparado ao realizado nas contas com orçamento, acumulado até o mês escolhido."
-)
+ui.cabecalho("Orçado x realizado")
 
 with st.container(border=True):
     c1, c2, c3, c4 = st.columns([4, 1, 1.3, 1.3])
@@ -46,7 +44,7 @@ with st.container(border=True):
         situacao = st.multiselect(
             "Situação", ["Acima do orçado", "Dentro do orçado", "Sem orçamento"], placeholder="Todas as situações"
         )
-    with st.expander("Mais filtros: conta, departamento, fundo e restrição"):
+    with st.expander("Mais filtros"):
         t1, t2, t3 = st.tabs(["Conta", "Departamento", "Fundo e restrição"])
         with t1:
             fc = filtros.contas("orc", mostrar_grupo=False)
@@ -173,10 +171,6 @@ tab = tab.rename(columns={"contanome_br": "nome"})[
 
 ui.secao("Por conta")
 ui.tabela(tab, ["orcado", "realizado", "diferenca"], percentuais=["execucao"])
-st.caption(
-    "Valores em sentido natural: receitas e despesas positivas; contas redutoras (descontos, bolsas) "
-    'aparecem negativas. Para despesas, "Acima do orçado" indica gasto maior que o previsto.'
-)
 resumo = (
     [
         f"Entidade {entidade}",

@@ -6,7 +6,7 @@ from core import db, exportar, filtros, ui
 
 LIMITE = 50_000
 
-ui.cabecalho("Razão", "Lançamentos contábeis da entidade no período. Até 50 mil lançamentos por consulta.")
+ui.cabecalho("Razão")
 
 with st.container(border=True):
     c1, c2 = st.columns([3, 2])
@@ -82,7 +82,6 @@ ui.tabela(
     altura=560,
     column_config={"Data": st.column_config.DateColumn(format="DD/MM/YYYY")},
 )
-st.caption(f"Período de {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}.")
 resumo = [f"Entidade {entidade}", f"Período {inicio:%d/%m/%Y} a {fim:%d/%m/%Y}"] + flt.resumo
 exportar.botoes(
     df,

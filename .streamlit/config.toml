@@ -1,11 +1,11 @@
 [theme]
 base = "light"
-primaryColor = "#1652F0"
-backgroundColor = "#F3F6FB"
+primaryColor = "#003B6F"
+backgroundColor = "#F4F6F9"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#14213D"
-borderColor = "#E1E7F0"
-linkColor = "#1652F0"
+textColor = "#0E1A2B"
+borderColor = "#DCE3EB"
+linkColor = "#003B6F"
 baseRadius = "medium"
 showWidgetBorder = true
 font = "Inter, 'Segoe UI', Arial, sans-serif"

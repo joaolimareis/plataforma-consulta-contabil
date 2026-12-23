@@ -9,10 +9,7 @@ from core import config, db, educacao, exportar, ui
 E = config.EDUCACAO_DESTINO
 ATIVOS, SAIDAS, RESERVA = list(educacao.ATIVOS), list(educacao.SAIDAS), educacao.RESERVA
 
-ui.cabecalho(
-    "Matrículas e metas",
-    "Alunos matriculados por ano letivo (situação Matriculado ou Finalizado), comparados com a meta da escola.",
-)
+ui.cabecalho("Matrículas e metas")
 
 if not bool(db.consultar("SELECT to_regclass(:t) IS NOT NULL AS ok", {"t": f"{E}.fato_matricula"})["ok"].iloc[0]):
     st.info("Os dados da educação básica ainda não foram copiados. Eles chegam na próxima sincronização.")
@@ -118,18 +115,38 @@ NOTAS = """
 - **Saídas no ano**: transferências, cancelamentos e desistências registrados no ano letivo.
 - Nenhum dado pessoal de aluno é copiado: só contagens.
 """
-itens = [("Matriculados", matr, "inteiro", None, "Alunos diferentes com situação Matriculado ou Finalizado.")]
+ordem = anos.sort_values("ano").reset_index(drop=True)
+pos = ordem.index[ordem["id"] == periodo][0]
+anterior = ordem.iloc[pos - 1] if pos > 0 else None
+itens = [
+    {
+        "rotulo": f"Matriculados · {per['nome']}",
+        "valor": matr,
+        "tipo": "inteiro",
+        "heroi": True,
+        "delta": ui.variacao(matr, anterior["matriculados"]) if anterior is not None else None,
+        "comparacao": f"vs {anterior['nome']}" if anterior is not None else "",
+        "spark": ordem["matriculados"].iloc[: pos + 1].astype(float).tolist(),
+        "progresso": matr / float(meta) if tem_meta else None,
+        "ajuda": "Alunos diferentes com situação Matriculado ou Finalizado. A barra mostra o caminho até a meta.",
+    }
+]
 if tem_meta:
     itens += [
-        ("Meta", meta, "inteiro"),
-        ("Da meta", atual["pct_meta"], "pct", None, "Matriculados ÷ meta × 100."),
-        ("Faltam para a meta", max(int(meta) - matr, 0), "inteiro"),
+        {
+            "rotulo": "Meta",
+            "valor": meta,
+            "tipo": "inteiro",
+            "nota": f"Meta de fé: {ui.numero(meta_fe, 0)}" if pd.notna(meta_fe) else None,
+        },
+        {"rotulo": "Da meta", "valor": atual["pct_meta"], "tipo": "pct", "ajuda": "Matriculados ÷ meta × 100."},
+        {"rotulo": "Faltam para a meta", "valor": max(int(meta) - matr, 0), "tipo": "inteiro"},
     ]
-itens += [("Reservas de vaga", atual["reservas"], "inteiro"), ("Saídas no ano", atual["saidas"], "inteiro")]
-ui.totais(itens)
-ui.como_calculado(NOTAS)
-if filtrado:
-    st.caption("Com série ou turno filtrados, a comparação com a meta (que é da escola inteira) não é mostrada.")
+itens += [
+    {"rotulo": "Reservas de vaga", "valor": atual["reservas"], "tipo": "inteiro"},
+    {"rotulo": "Saídas no ano", "valor": atual["saidas"], "tipo": "inteiro"},
+]
+ui.cartoes(itens)
 
 # --- Progresso até a meta ------------------------------------------------------------
 if tem_meta:
@@ -263,8 +280,3 @@ with c2:
         st.caption("Nenhuma saída registrada neste ano letivo.")
     else:
         ui.tabela(motivos)
-
-st.caption(
-    "Cada aluno conta uma vez por ano letivo, mesmo que esteja em mais de uma turma. "
-    "A plataforma não guarda nome, documento nem contato de alunos: só um código que não identifica a pessoa."
-)

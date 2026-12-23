@@ -23,9 +23,15 @@ server {
     ssl_certificate     /etc/nginx/certs/certificado.crt;
     ssl_certificate_key /etc/nginx/certs/certificado.key;
 
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    # Cabeçalhos de segurança
+    server_tokens off;                                                    # não mostra a versão do Nginx
+    add_header Strict-Transport-Security "max-age=31536000" always;       # só HTTPS por 1 ano
+    add_header X-Frame-Options "SAMEORIGIN" always;                       # não abre dentro de outro site
+    add_header Content-Security-Policy "frame-ancestors 'self'" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Referrer-Policy "no-referrer" always;                      # o endereço não vai para outros sites
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    client_max_body_size 2m;                                              # a plataforma não recebe arquivos
 
     # Endereço resolvido a cada pedido (DNS interno do Docker): se a plataforma estiver
     # desligada, o Nginx continua subindo normalmente e só este site fica fora do ar.

@@ -2,7 +2,7 @@ import streamlit as st
 
 from core import db, exportar, filtros, ui
 
-ui.cabecalho("Balancete", "Saldo anterior, débitos, créditos e saldo atual por conta no mês de referência.")
+ui.cabecalho("Balancete")
 
 with st.container(border=True):
     c1, c2, c3, c4 = st.columns([4, 1, 1.3, 1.3])
@@ -35,7 +35,7 @@ with st.container(border=True):
     with c7:
         st.write("")
         ocultar_zeradas = st.checkbox("Ocultar contas sem saldo", value=True)
-    with st.expander("Mais filtros: conta, departamento, fundo, restrição e subconta"):
+    with st.expander("Mais filtros"):
         t1, t2, t3 = st.tabs(["Conta", "Departamento", "Fundo, restrição e subconta"])
         with t1:
             fc = filtros.contas("bal")
@@ -112,7 +112,6 @@ if df.empty:
     st.stop()
 
 ui.tabela(df, valores)
-st.caption(f"{len(df)} linhas em {ui.MESES_LONGOS[mes - 1].lower()} de {ano}, saldo {base.lower()}.")
 resumo = (
     [
         f"Entidade {entidade}",

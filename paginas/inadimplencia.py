@@ -10,10 +10,7 @@ from core import config, db, exportar, ui
 
 E = config.EDUCACAO_DESTINO
 
-ui.cabecalho(
-    "Inadimplência e recebimentos",
-    "Valores a receber, recebidos e em aberto da educação básica, por ano de vencimento e tipo de conta.",
-)
+ui.cabecalho("Inadimplência e recebimentos")
 
 if not bool(
     db.consultar("SELECT to_regclass(:t) IS NOT NULL AS ok", {"t": f"{E}.fato_inadimplencia_financeira"})["ok"].iloc[0]
@@ -101,16 +98,35 @@ NOTAS = """
 - **Inadimplência** = em aberto ÷ a receber × 100.
 - Nenhum dado pessoal de aluno ou responsável é copiado: só valores somados.
 """
-ui.totais(
+por_ano = base.groupby("ano")[["a_receber", "em_aberto"]].sum()
+por_ano = por_ano[por_ano["a_receber"] > 0]
+taxas = (por_ano["em_aberto"] / por_ano["a_receber"] * 100).loc[lambda x: x.index <= ano]
+taxa = pct(tot["em_aberto"], tot["a_receber"])
+taxa_ant = taxas.get(ano - 1)
+ui.cartoes(
     [
-        (f"A receber em {ano}", tot["a_receber"], "moeda"),
-        ("Recebido", tot["recebido"], "moeda"),
-        ("Em aberto", tot["em_aberto"], "moeda"),
-        ("Inadimplência", pct(tot["em_aberto"], tot["a_receber"]), "pct", None, "Em aberto ÷ a receber × 100."),
+        {
+            "rotulo": f"Inadimplência {ano} · posição {posicao:%d/%m/%Y}",
+            "valor": taxa,
+            "tipo": "pct",
+            "heroi": True,
+            "delta": None if taxa is None or taxa_ant is None else taxa - taxa_ant,
+            "sentido": -1,
+            "comparacao": f"vs {ano - 1}",
+            "unidade_delta": " p.p.",
+            "spark": taxas.tolist(),
+            "ajuda": "Em aberto ÷ a receber × 100. A linha mostra a taxa de cada ano.",
+        },
+        {"rotulo": "A receber", "valor": tot["a_receber"], "tipo": "moeda", "ajuda": "Com descontos, multa e juros."},
+        {
+            "rotulo": "Recebido",
+            "valor": tot["recebido"],
+            "tipo": "moeda",
+            "nota": f"{ui.numero(tot['recebido'] / tot['a_receber'] * 100, 1)}% do total" if tot["a_receber"] else None,
+        },
+        {"rotulo": "Em aberto", "valor": tot["em_aberto"], "tipo": "moeda", "ajuda": "A receber menos recebido."},
     ]
 )
-ui.como_calculado(NOTAS)
-st.caption(f"Posição em {posicao:%d/%m/%Y}. Em aberto = a receber menos recebido, já com descontos, multa e juros.")
 
 # --- Por ano -------------------------------------------------------------------
 c1, c2 = st.columns([2, 3])
@@ -155,7 +171,6 @@ exportar.botoes(
 )
 
 # --- Evolução (posições guardadas dia a dia) ----------------------------------------------
-ui.secao(f"Evolução do valor em aberto de {ano}")
 hist = (
     db.consultar(
         f"""
@@ -171,12 +186,8 @@ hist = (
     )
     else pd.DataFrame()
 )
-if len(hist) < 2:
-    st.caption(
-        "A origem guarda só a posição do dia. A plataforma guarda uma posição a cada sincronização, "
-        "e este gráfico aparece a partir da segunda."
-    )
-else:
+if len(hist) >= 2:
+    ui.secao(f"Evolução do valor em aberto de {ano}")
     fig = go.Figure(
         go.Scatter(
             x=pd.to_datetime(hist["data"]),

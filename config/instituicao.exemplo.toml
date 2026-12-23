@@ -33,6 +33,8 @@ origem = "catalogo_exemplo.academico"
 dominios_microsoft = ["instituicao.edu.br"]
 # Login com e-mail e senha (alternativa ao Microsoft)
 login_senha = true
+# Horas que a TV (usuário de perfil "tela", só painéis) fica logada antes de pedir a senha de novo
+sessao_tela_horas = 24
 
 [interface]
 exemplo_prefixo_departamento = "Ex.: 8 ou 61, 62"

@@ -22,12 +22,12 @@ INSTITUICAO = config.NOME
 SISTEMA = config.SISTEMA
 LIMITE_PDF = 5000
 
-AZUL_ESCURO = "0A1F44"
-AZUL = "1652F0"
-AZUL_CLARO = "E8F0FE"
+AZUL_ESCURO = "003B6F"
+AZUL = "E3A008"
+AZUL_CLARO = "E6EEF6"
 CINZA = "F6F8FC"
-TEXTO_SUAVE = "5B6B85"
-NEGATIVO = "C2410C"
+TEXTO_SUAVE = "5A6878"
+NEGATIVO = "B42318"
 
 
 def _data_dados() -> str:
@@ -43,6 +43,11 @@ def _data_dados() -> str:
     if copiado is not None and not pd.isna(copiado):
         partes.append(f"copiado em {pd.Timestamp(copiado):%d/%m/%Y às %H:%M}")
     return " · ".join(partes) or "data dos dados desconhecida"
+
+
+def _por(email: str) -> str:
+    """Marca de quem gerou o arquivo: se ele circular fora da instituição, dá para saber a origem."""
+    return f" por {email}" if email else ""
 
 
 def _tamanho_texto(serie: pd.Series, n=300) -> int:
@@ -71,6 +76,7 @@ def excel(
     data_dados="",
     notas: str | None = None,
     inteiros=(),
+    gerado_por: str = "",
 ) -> bytes:
     from openpyxl import Workbook
     from openpyxl.drawing.image import Image
@@ -113,7 +119,7 @@ def excel(
     ws.cell(
         row=5,
         column=1,
-        value=f"Dados: {data_dados} · Gerado em {datetime.now():%d/%m/%Y às %H:%M} · {len(dados):,} linhas".replace(
+        value=f"Dados: {data_dados} · Gerado em {datetime.now():%d/%m/%Y às %H:%M}{_por(gerado_por)} · {len(dados):,} linhas".replace(
             ",", "."
         ),
     ).font = Font(name=fonte, size=9, color=TEXTO_SUAVE)
@@ -207,6 +213,7 @@ def excel(
             c.alignment = Alignment(wrap_text=True, vertical="top")
 
     buf = BytesIO()
+    wb.properties.creator = gerado_por or config.SIGLA
     wb.save(buf)
     return buf.getvalue()
 
@@ -223,6 +230,7 @@ def pdf(
     data_dados="",
     notas: str | None = None,
     inteiros=(),
+    gerado_por: str = "",
 ) -> bytes:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
@@ -275,7 +283,7 @@ def pdf(
         canvas.rect(0, pagina[1] - 16.8 * mm, pagina[0], 0.8 * mm, stroke=0, fill=1)
         canvas.setFillColor(suave)
         canvas.setFont("Helvetica", 7)
-        canvas.drawString(margem, 7 * mm, f"Gerado em {gerado} · {titulo}"[:150])
+        canvas.drawString(margem, 7 * mm, f"Gerado em {gerado}{_por(gerado_por)} · {titulo}"[:160])
         canvas.restoreState()
 
     est_titulo = ParagraphStyle("t", fontName="Helvetica-Bold", fontSize=14, textColor=azul, spaceAfter=3)
@@ -407,7 +415,7 @@ def pdf(
         topMargin=22 * mm,
         bottomMargin=13 * mm,
         title=titulo,
-        author=config.SIGLA,
+        author=gerado_por or config.SIGLA,
     )
     doc.build(elementos, onFirstPage=moldura, onLaterPages=moldura, canvasmaker=_Paginas)
     return buf.getvalue()
@@ -430,14 +438,26 @@ def botoes(
     """Dois botões lado a lado. Os arquivos só são gerados quando a pessoa clica.
 
     notas: como os números são calculados (vai para a aba Notas do Excel e para o fim do PDF)."""
+    from core import auth
+
+    u = st.session_state.get("usuario") or {}
+    if u.get("perfil") == "tela":  # a TV só mostra; não exporta
+        return
+    email = u.get("email", "")
     chave = chave or nome_arquivo
     quando = _data_dados()  # calculado aqui: o arquivo é gerado fora da execução da página
+
+    def gerar(formato):
+        auth.registrar(email, "exportacao", f"{formato}: {titulo} ({len(df)} linhas)")
+        funcao = excel if formato == "excel" else pdf
+        return funcao(df, titulo, filtros, valores, percentuais, quando, notas, inteiros, email)
+
     c1, c2, _ = st.columns([1, 1, 4])
     with c1:
         st.download_button(
             "Exportar Excel",
             icon=":material/table_view:",
-            data=lambda: excel(df, titulo, filtros, valores, percentuais, quando, notas, inteiros),
+            data=lambda: gerar("excel"),
             file_name=f"{nome_arquivo}.xlsx",
             key=f"xls_{chave}",
             width="stretch",
@@ -448,7 +468,7 @@ def botoes(
         st.download_button(
             "Exportar PDF",
             icon=":material/picture_as_pdf:",
-            data=lambda: pdf(df, titulo, filtros, valores, percentuais, quando, notas, inteiros),
+            data=lambda: gerar("pdf"),
             file_name=f"{nome_arquivo}.pdf",
             key=f"pdf_{chave}",
             width="stretch",

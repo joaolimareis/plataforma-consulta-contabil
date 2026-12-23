@@ -73,12 +73,29 @@ cada 2 horas. Pedidos recentes:
 ./scripts/psql.sh -c "SELECT * FROM acesso.pedidos_carga ORDER BY id DESC LIMIT 10"
 ```
 
+## Alertas no Teams
+
+1. No canal do Teams: **...** → **Workflows** → modelo "Postar em um canal quando uma solicitação de webhook for
+   recebida". Copie o endereço gerado.
+2. No `.env` do servidor: `TEAMS_WEBHOOK_URL=<endereço>` (e, se quiser, `CERTIFICADO_HTTPS=<caminho do .crt>`).
+3. Teste: `sudo python3 scripts/alertas.py --teste`.
+4. Cron: linhas de `alertas.py` em `instalacao/crontab.txt`.
+
+## Cópia do banco
+
+`scripts/backup_banco.sh` (cron às 04h) guarda 7 dias em `backups/`. Como restaurar está no cabeçalho do script.
+Peça ao TI para copiar `backups/` para fora do servidor.
+
+## Segurança
+
+Veja `docs/seguranca.md` (o que protege os dados e o roteiro de incidente).
+
 ## Modo TV
 
-Na TV, entre com um usuário de **leitura**, abra o menu com as iniciais (canto superior direito) e ligue
-**Modo TV**. A tela esconde o menu, aumenta as letras e recarrega sozinha quando chegam dados novos; dá para
-alternar entre Resumo do ano, Matrículas e Inadimplência. O login vale por até 10 horas; depois disso, é
-preciso entrar de novo.
+Crie na tela **Usuários** um usuário de perfil **Tela (TV, só painéis)** e entre com ele na TV. O modo TV já
+vem ligado: sem menu, letras maiores, recarrega sozinho quando chegam dados novos e pode alternar entre
+Resumo do ano, Matrículas e Inadimplência (menu com as iniciais, no canto). Esse perfil não exporta nem pede
+cargas. O login dura `sessao_tela_horas` (padrão 24 h, em `config/instituicao.toml`).
 
 ## Erros nas telas
 
@@ -104,6 +121,12 @@ migrações novas, rode cada uma uma vez:
 
 ```bash
 ./scripts/psql.sh < scripts/migracoes/0002_renomear_coluna_log.sql
+```
+
+A 0005 (versão 0.14.1) cria o perfil "tela" (TV):
+
+```bash
+./scripts/psql.sh < scripts/migracoes/0005_perfil_tela.sql
 ```
 
 A 0004 (versão 0.14.0) cria a fila do botão "Buscar dados novos":

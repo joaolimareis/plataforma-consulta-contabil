@@ -1,0 +1,16 @@
+# Avisos e correções automáticas de bibliotecas vulneráveis (ligue também os "Dependabot alerts"
+# em Settings > Code security do repositório).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly

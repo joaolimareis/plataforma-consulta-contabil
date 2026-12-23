@@ -2,6 +2,35 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.14.1] - 2026-12-22
+
+Segurança dos dados e telas de painel mais limpas.
+
+### Segurança
+- Sem login, nenhum menu aparece (antes, o menu da sessão anterior continuava visível depois de sair).
+- Tela de entrada sem entidades nem nome do sistema de origem; mensagem de erro de login igual para e-mail
+  inexistente, senha errada e conta bloqueada, com o mesmo tempo de resposta (não revela quem tem acesso).
+- Consulta livre de tabelas, dicionário de dados e assistente saíram do menu (menos caminhos até os dados);
+  o assistente volta, revisado, na 0.15.
+- Perfil **tela** para a TV: só Resumo, Matrículas e Inadimplência, modo TV ligado, sem exportar e sem botões de
+  carga; sessão de `sessao_tela_horas` (padrão 24 h). Migração **0005**.
+- Exportações registradas (`acesso.registro`, evento `exportacao`) e marcadas com "Gerado por e-mail em data"
+  (Excel, PDF e propriedades do arquivo).
+- Alertas no Teams (`scripts/alertas.py`): resumo diário e alertas críticos (tentativas de login, administrador
+  alterado, carga parada, login do Databricks vencido, serviço fora do ar, disco, certificado). Só contagens.
+- Auditoria de segurança também diária nos pipelines; verificação da imagem Docker com Trivy; Dependabot.
+- Cabeçalhos de segurança no exemplo do Nginx (HSTS, proteção contra abertura em outro site, sem versão).
+- Cópia diária do banco (`scripts/backup_banco.sh`, 7 dias, só root).
+- Roteiro de incidente: `docs/seguranca.md`.
+- Ícone e logotipo da instituição em `assets/` (fora do Git): `scripts/gerar_icones.py`.
+
+### Alterado
+- Visual: azul institucional, página atual marcada em âmbar, título de página sem faixa, cartões com destaque,
+  comparação com o ano anterior e mini gráficos; Resultado, Matrículas e Inadimplência ganharam cartão principal.
+- Resumo do ano: linha do resultado mensal no gráfico e ranking de despesas por departamento.
+- Menos texto nas telas: sem descrições, legendas e explicações (a explicação dos cálculos fica no "ⓘ" dos
+  cartões e na aba Notas das exportações).
+
 ## [0.14.0] - 2026-12-22
 
 Visual novo, pronto para ficar na TV do escritório, e carga mais controlada.
