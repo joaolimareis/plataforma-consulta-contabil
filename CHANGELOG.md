@@ -2,6 +2,20 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.14.3] - 2026-12-23
+
+Documentação como código (Docs-as-Code).
+
+### Adicionado
+- Site da documentação gerado de `docs/` com MkDocs (`mkdocs.yml`): menu, busca, diagramas Mermaid e a página
+  "Documento completo (para PDF)", com capa trazendo a versão e a data. Funciona sem internet.
+- O site é gerado em todo push (GitHub Actions e Azure Pipelines) e fica como artefato `documentacao-site`;
+  link quebrado ou página fora do menu faz o pipeline falhar.
+- Páginas novas: Início, Power BI e "Como manter esta documentação"; arquitetura e README atualizados.
+- Testes: o `CHANGELOG.md` precisa ter a versão atual; toda página precisa estar no menu; nenhum dado da
+  instituição nos textos.
+- Modelo de PR (Azure DevOps e GitHub) com a conferência de documentação, versão e passos no servidor.
+
 ## [0.14.2] - 2026-12-23
 
 ### Alterado
@@ -171,7 +185,7 @@ Primeira versão organizada para versionamento.
 
 ### Alterado
 - Nomes da instituição, entidades, origens e regras do assistente saíram do código para a configuração.
-- Coluna `plataforma.log_copia.aasi_atualizado_em` renomeada para `origem_atualizado_em`
+- Coluna de data da origem em `plataforma.log_copia` renomeada para `origem_atualizado_em`
   (a sincronização migra sozinha; ou rode a migração 0002).
 - Logotipo das exportações: `assets/logo.png`.
 
@@ -181,7 +195,7 @@ Primeira versão organizada para versionamento.
 
 ### Atualizando uma instalação anterior
 Antes de `docker compose up`, acrescente ao `.env` os nomes que o banco já usa
-(instalações antigas: `BANCO_NOME=aasi` e `BANCO_ADMIN=admin_aasi`) e coloque o
+(instalações antigas: mantenha os nomes que já estão no `.env`) e coloque o
 `config/instituicao.toml` da instituição.
 
 ## [0.8.0] - 2026-12-21

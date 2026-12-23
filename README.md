@@ -39,8 +39,6 @@ flowchart LR
 | **Balancete** | Saldo anterior, débitos, créditos e saldo atual; agrupamento por conta, departamento ou fundo |
 | **Razão** | Lançamentos com filtros por lote, conta, departamento, fundo, histórico, valor, usuário |
 | **Orçado x realizado** | Execução do orçamento por conta e por mês, com sinais alinhados |
-| **Consulta livre** | Qualquer tabela sincronizada, com filtros montados automaticamente |
-| **Dicionário de dados** | Significado de cada tabela e coluna (vindo do Databricks) |
 | **Matrículas e metas** | Educação básica: matriculados por ano letivo e série, meta, meta de fé, reservas e saídas |
 | **Inadimplência e recebimentos** | Educação básica: a receber, recebido, em aberto, evolução, recebimentos por mês e pontualidade |
 | **Usuários** | Cadastro de quem pode entrar, perfis, desbloqueio e registro de acessos (administradores) |
@@ -109,7 +107,13 @@ docs/                   arquitetura, instalação e operação
 
 ## Documentação
 
+A documentação fica em `docs/` (Docs-as-Code) e vira um site a cada push: `mkdocs serve` para ver localmente.
+
+- [Início](docs/index.md)
 - [Arquitetura](docs/arquitetura.md)
 - [Instalação no servidor](docs/instalacao.md)
 - [Operação do dia a dia](docs/operacao.md)
+- [Segurança e incidentes](docs/seguranca.md)
+- [Power BI](docs/power-bi.md)
+- [Como manter a documentação](docs/documentacao.md)
 - [Histórico de versões](CHANGELOG.md)

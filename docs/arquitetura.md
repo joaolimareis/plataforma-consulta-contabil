@@ -11,15 +11,17 @@ flowchart TB
         CRON[cron 05h/06h/07h] --> SYNC[container sincronizacao]
         SYNC -->|COPY + troca atômica| PG[(container banco<br/>PostgreSQL 16)]
         APP[container plataforma<br/>Streamlit] -->|usuário somente leitura| PG
+        NGINX[Nginx existente<br/>HTTPS] --> APP
     end
     DBX -->|SQL Warehouse<br/>Arrow em lotes| SYNC
-    U[Navegador] --> APP
+    U[Navegador na rede interna] --> NGINX
+    BI[Power BI / gateway<br/>IPs liberados] -->|leitura_bi, opcional| PG
     APP -->|estrutura + pergunta| LLM[(Claude / OpenAI / Azure OpenAI)]
 ```
 
 | Container | Função | Fica ligado? |
 |---|---|---|
-| `banco` | PostgreSQL com a cópia dos dados. Só aceita conexões de dentro do servidor. | Sim |
+| `banco` | PostgreSQL com a cópia dos dados. Só aceita conexões de dentro do servidor, salvo o acesso opcional do [Power BI](power-bi.md). | Sim |
 | `plataforma` | Site Streamlit (porta 8501). Usa o usuário `leitura_plataforma`. | Sim |
 | `sincronizacao` | Copia as tabelas do Databricks. Roda pelo cron e termina. | Não |
 
@@ -28,17 +30,27 @@ flowchart TB
 | Schema | Conteúdo |
 |---|---|
 | `contabil` | Tabelas copiadas (fatos: razão, saldos, orçamento, alocação; dimensões; bridges de hierarquia) |
+| `educacao` | Educação básica: lista fechada de colunas, sem dados pessoais; aluno vira pseudônimo; histórico diário da inadimplência |
+| `acesso` | Usuários, perfis, registro de acessos e exportações, fila do botão "Buscar dados novos" |
 | `carga` | Área temporária da sincronização (fica vazia fora dela) |
 | `plataforma` | `log_copia` (histórico das sincronizações) e `dicionario` (descrição das colunas) |
+
+| Usuário do banco | Pode |
+|---|---|
+| administrador (`BANCO_ADMIN`) | Tudo; usado só pela carga e pela manutenção |
+| `leitura_plataforma` | Ler `contabil`, `educacao` e `plataforma` (o site) |
+| `acesso_plataforma` | Ler e gravar só no schema `acesso` (login e registros) |
+| `leitura_bi` | O mesmo que `leitura_plataforma`, só a partir dos IPs liberados (opcional) |
 
 ## Sincronização
 
 1. Confere na tabela de controle se o pipeline de origem terminou hoje (configurável).
-2. Lista as tabelas (`SHOW TABLES` + `DESCRIBE TABLE`), exceto as ignoradas.
+2. Lista as tabelas (`SHOW TABLES` + `DESCRIBE TABLE`), exceto as ignoradas. Uma trava no banco impede
+   duas cargas ao mesmo tempo; a conexão com o Databricks é uma só e sempre fechada no fim.
 3. Para cada tabela: `SELECT` no Databricks → lotes Arrow de 50 mil linhas → `COPY` em `carga.<tabela>`.
 4. Cria os índices e troca `carga.<tabela>` por `contabil.<tabela>` numa transação.
 5. Tabela acima de `max_linhas_por_tabela`: é pulada, o que foi gravado é descartado e a sincronização segue.
-6. Grava o dicionário de dados e o registro em `plataforma.log_copia`.
+6. Grava o dicionário de dados e o registro em `plataforma.log_copia` (com o número de consultas feitas ao Databricks no log).
 
 Se a origem não terminou, nada é copiado e a plataforma continua com os dados do dia anterior.
 
@@ -81,3 +93,14 @@ Camadas de proteção: validação do SQL, usuário do banco somente leitura, tr
 | `config/instituicao.toml` (fora do Git) | Nome da instituição, entidades, origens do Databricks, tabelas ignoradas, regras do assistente |
 | `.env` (fora do Git) | Senhas do banco, credenciais do Databricks, chave da IA, portas |
 | `config/instituicao.exemplo.toml` | Modelo com dados fictícios (usado quando não há o arquivo real) |
+
+## Site e perfis
+
+| Perfil | Vê |
+|---|---|
+| `admin` | Tudo, cadastro de usuários e pedido de carga nova |
+| `usuario` | Consultas, painéis, exportações e o assistente (se configurado) |
+| `tela` | Só os painéis, em modo TV; não exporta e não pede carga |
+
+Sem login, o site mostra só a tela de entrada, sem menu. Cada login, tentativa errada e exportação fica em
+`acesso.registro`; Excel e PDF levam "Gerado por e-mail em data".

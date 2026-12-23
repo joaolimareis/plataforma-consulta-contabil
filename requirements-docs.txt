@@ -1,0 +1,4 @@
+# Só para gerar o site da documentação (mkdocs build). Não entra na imagem da plataforma.
+mkdocs==1.6.1
+mkdocs-material==9.8.3
+mkdocs-print-site-plugin==3.0.1
