@@ -172,7 +172,7 @@ if tem_meta:
     )
     for valor, nome, cor, lado in (
         (meta, "Meta", ui.AZUL_ESCURO, "top left"),
-        (meta_fe, "Meta de fé", "#C2410C", "top right"),
+        (meta_fe, "Meta de fé", ui.DESTAQUE, "top right"),
     ):
         if pd.notna(valor) and valor:
             fig.add_vline(

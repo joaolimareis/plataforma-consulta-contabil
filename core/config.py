@@ -53,6 +53,15 @@ IGNORAR: set[str] = set(_sinc.get("ignorar", []))
 MAX_LINHAS_POR_TABELA: int = int(
     os.environ.get("MAX_LINHAS_POR_TABELA", _sinc.get("max_linhas_por_tabela", 15_000_000))
 )
+# Economia de consultas no Databricks (0.15)
+# Carga incremental: tabela -> coluna de data. Copia só desde 1º de janeiro de (ano atual - anos_incremental);
+# o resto vem da cópia anterior. No dia da carga completa, tudo é copiado de novo.
+INCREMENTAL: dict[str, str] = {k.lower(): v for k, v in dict(_sinc.get("incremental", {})).items()}
+ANOS_INCREMENTAL: int = int(_sinc.get("anos_incremental", 1))
+# Dia da semana da carga completa e da revisão da estrutura das tabelas (0 = segunda ... 6 = domingo)
+DIA_CARGA_COMPLETA: int = int(_sinc.get("dia_carga_completa", 6))
+# Conferir no catálogo do Databricks (sem ligar o SQL Warehouse) se a origem mudou, antes de conectar
+CONFERIR_PELO_CATALOGO: bool = bool(_sinc.get("conferir_pelo_catalogo", True))
 
 # Educação básica (sistema acadêmico). Vazio = desligado.
 _edu = _cfg.get("educacao", {})

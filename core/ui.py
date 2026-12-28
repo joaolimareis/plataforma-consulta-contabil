@@ -276,13 +276,15 @@ def barra_topo():
             if not tela:
                 st.page_link("paginas/minha_conta.py", label="Minha conta", icon=":material/person:")
             st.button("Sair", icon=":material/logout:", on_click=auth.sair, width="stretch")
-    if em_andamento or (admin and pedido and pedido["situacao"] == "erro"):
-        st.caption(carga.descricao(pedido))
+    frase_pedido = carga.descricao(pedido)
+    if frase_pedido and (em_andamento or admin):
+        st.caption(frase_pedido)
     _aviso_falha_sincronizacao()
 
 
 def _aviso_falha_sincronizacao():
-    """Só para administradores: avisa quando a atualização automática parou."""
+    """Só para administradores. Separa "a origem ainda não atualizou" (normal, discreto) de falha de
+    verdade (login vencido, erro na carga), que pede ação."""
     u = st.session_state.get("usuario")
     if not u or u.get("perfil") != "admin":
         return
@@ -290,16 +292,23 @@ def _aviso_falha_sincronizacao():
     if not falha:
         return
     quando = pd.to_datetime(falha["copiado_em"])
-    if falha["status"] == "LOGIN_VENCIDO":
+    if falha["status"] == "AGUARDANDO":
+        st.caption(
+            f":material/schedule: Conferido às {quando:%H:%M} de {quando:%d/%m}: o {config.SISTEMA_ORIGEM} ainda não "
+            "atualizou, então os dados continuam os da última atualização. A plataforma confere de novo nas "
+            "próximas tentativas."
+        )
+    elif falha["status"] == "LOGIN_VENCIDO":
         st.warning(
-            f"A atualização automática parou em {quando:%d/%m/%Y às %H:%M}: o login salvo do Databricks venceu. "
+            f"A carga de {quando:%d/%m às %H:%M} não rodou: o login salvo do Databricks venceu. "
             "No servidor, rode `sh scripts/entrar_databricks.sh` e entre de novo.",
             icon=":material/key_off:",
         )
     else:
+        motivo = (falha.get("erro") or "").split(". ")[0][:160]
         st.warning(
-            f"A última atualização dos dados falhou em {quando:%d/%m/%Y às %H:%M}. "
-            "Detalhes em /var/log/plataforma-sync.log no servidor.",
+            f"A carga de {quando:%d/%m às %H:%M} falhou{': ' + motivo if motivo else ''}. "
+            "Os dados mostrados são os da última carga que deu certo. Detalhes no log da carga, no servidor.",
             icon=":material/sync_problem:",
         )
 

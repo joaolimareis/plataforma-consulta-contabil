@@ -45,14 +45,20 @@ def pedir(email: str) -> str | None:
 
 
 def descricao(u: dict | None) -> str:
-    """Frase curta sobre o último pedido, para mostrar na tela."""
+    """Frase curta sobre o último pedido, para mostrar na tela. Pedidos cancelados ou terminados há mais
+    de 24 horas não aparecem (não é notícia)."""
     if not u:
         return ""
     quando = f"{u['pedido_em']:%d/%m às %H:%M}"
     if u["situacao"] == "pendente":
         return f"Carga pedida em {quando}. Começa em até 5 minutos."
     if u["situacao"] == "em andamento":
-        return f"Carga em andamento desde {u['iniciado_em']:%H:%M}. Leva cerca de 10 minutos."
+        return f"Carga em andamento desde {u['iniciado_em']:%H:%M}. Leva alguns minutos."
+    fim = u.get("concluido_em")
+    if u["situacao"] == "cancelado" or not fim or datetime.now() - fim > timedelta(hours=24):
+        return ""
     if u["situacao"] == "erro":
         return f"A carga pedida em {quando} falhou: {u['mensagem'] or 'veja o log no servidor'}."
-    return f"Última carga pedida terminou em {u['concluido_em']:%d/%m às %H:%M}."
+    if u.get("mensagem"):
+        return f"Pedido de {quando}: {u['mensagem']}"
+    return f"Carga pedida em {quando} concluída às {fim:%H:%M}."

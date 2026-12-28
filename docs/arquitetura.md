@@ -44,15 +44,21 @@ flowchart TB
 
 ## Sincronização
 
-1. Confere na tabela de controle se o pipeline de origem terminou hoje (configurável).
-2. Lista as tabelas (`SHOW TABLES` + `DESCRIBE TABLE`), exceto as ignoradas. Uma trava no banco impede
-   duas cargas ao mesmo tempo; a conexão com o Databricks é uma só e sempre fechada no fim.
-3. Para cada tabela: `SELECT` no Databricks → lotes Arrow de 50 mil linhas → `COPY` em `carga.<tabela>`.
-4. Cria os índices e troca `carga.<tabela>` por `contabil.<tabela>` numa transação.
-5. Tabela acima de `max_linhas_por_tabela`: é pulada, o que foi gravado é descartado e a sincronização segue.
-6. Grava o dicionário de dados e o registro em `plataforma.log_copia` (com o número de consultas feitas ao Databricks no log).
+1. Uma trava no banco impede duas cargas ao mesmo tempo.
+2. Pergunta à API do Unity Catalog (sem o SQL Warehouse) se a tabela de controle mudou. Se o catálogo já se
+   mostrou confiável e não mudou, termina como `AGUARDANDO` sem ligar o Warehouse.
+3. Confere na tabela de controle se há rodada nova da origem, com sucesso, mais nova que a da última carga.
+   Se não houver, termina como `AGUARDANDO`. A conexão com o Databricks é uma só e sempre fechada no fim.
+4. Lista as tabelas (`SHOW TABLES`), exceto as ignoradas. A estrutura de cada uma vem do dicionário da carga
+   anterior; `DESCRIBE TABLE` só para tabela nova, no dia da carga completa ou quando a cópia falha.
+5. Para cada tabela: `SELECT` no Databricks (só os anos recentes nas tabelas `incremental`, fora do dia da
+   carga completa) → lotes Arrow de 50 mil linhas → `COPY` em `carga.<tabela>`; nas incrementais, os anos
+   anteriores são copiados da tabela atual.
+6. Cria os índices e troca `carga.<tabela>` por `contabil.<tabela>` numa transação.
+7. Tabela acima de `max_linhas_por_tabela`: é pulada, o que foi gravado é descartado e a sincronização segue.
+8. Grava o dicionário de dados e o registro em `plataforma.log_copia` (com o número de consultas feitas ao Databricks no log).
 
-Se a origem não terminou, nada é copiado e a plataforma continua com os dados do dia anterior.
+Sem novidade na origem, nada é copiado e a plataforma continua com os dados da última carga.
 
 ## Convenções contábeis
 

@@ -32,7 +32,8 @@ def test_situacoes_criticas():
         "falhas_login": _com(acessos={**TUDO_BEM["acessos"], "falhas_15min": "12"}),
         "admin_alterado": _com(acessos={**TUDO_BEM["acessos"], "admin_alterado_15min": "1"}),
         "login_databricks": _com(carga=["LOGIN_VENCIDO", "2026-12-22 05:10", "30"]),
-        "sem_carga": _com(carga=["ERRO", "2026-12-22 05:10", "50"]),
+        "carga_falhou": _com(carga=["ERRO", "2026-12-22 05:10", "20"]),
+        "sem_carga": _com(carga=["AGUARDANDO", "2026-12-22 05:10", "80"]),
         "container_plataforma": _com(containers={"banco": "running", "plataforma": "exited"}),
         "disco": _com(disco=95),
         "certificado": _com(certificado=7),
@@ -55,3 +56,7 @@ def test_mensagem_nao_leva_dados_pessoais_e_tem_formato_do_teams():
     cartao = alertas.cartao_teams(texto)
     assert cartao["attachments"][0]["contentType"] == "application/vnd.microsoft.card.adaptive"
     assert cartao["attachments"][0]["content"]["body"][0]["text"] == texto
+
+
+def test_origem_sem_atualizar_por_pouco_tempo_nao_alerta():
+    assert alertas.avaliar(_com(carga=["AGUARDANDO", "2026-12-28 07:00", "30"])) == []
