@@ -22,6 +22,16 @@ tabela_controle = "catalogo_exemplo.contabilidade.infojobrefresh_last"
 # Tabelas grandes ou não usadas que não devem ser copiadas
 ignorar = []
 max_linhas_por_tabela = 15000000
+# --- Economia de consultas no Databricks ---
+# Carga incremental: tabela = coluna de data. Copia só os anos recentes; o resto vem da cópia anterior.
+incremental = { "fatorazao" = "DataId" }
+# Quantos anos antes do atual entram na parte incremental (1 = ano atual e o anterior)
+anos_incremental = 1
+# Dia da carga completa e da revisão da estrutura das tabelas (0 = segunda ... 6 = domingo)
+dia_carga_completa = 6
+# Antes de ligar o SQL Warehouse, conferir no catálogo se a origem mudou (só passa a valer depois de a
+# plataforma confirmar, em algumas cargas, que o catálogo acompanha as atualizações)
+conferir_pelo_catalogo = true
 
 [educacao]
 # Educação básica: catálogo.schema do sistema acadêmico no Databricks. Comente para desligar.

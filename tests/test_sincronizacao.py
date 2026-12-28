@@ -44,11 +44,13 @@ def test_tabela_grande_demais_e_pulada(banco_exemplo, banco_vazio, monkeypatch):
 
 
 def test_nao_copia_se_origem_nao_atualizou(banco_exemplo, banco_vazio, monkeypatch):
+    """Origem sem rodada nova não é erro: fica registrado como AGUARDANDO e nada é copiado."""
     monkeypatch.setenv("POSTGRES_URL_SYNC", banco_vazio)
 
-    with pytest.raises(RuntimeError, match="não concluída hoje"):
-        sincronizar.main(conectar_origem=lambda: ConexaoFalsa(banco_exemplo, status_controle="FAILED"))
-    assert _um(banco_vazio, "SELECT status FROM plataforma.log_copia") == "ERRO"
+    resultado = sincronizar.main(conectar_origem=lambda: ConexaoFalsa(banco_exemplo, status_controle="FAILED"))
+
+    assert resultado == "sem_novidade"
+    assert _um(banco_vazio, "SELECT status FROM plataforma.log_copia") == "AGUARDANDO"
 
 
 def test_migra_coluna_antiga_do_registro(banco_exemplo, banco_vazio, monkeypatch):

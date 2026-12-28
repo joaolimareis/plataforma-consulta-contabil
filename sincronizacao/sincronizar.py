@@ -32,12 +32,18 @@ import psycopg
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import contextlib
 
+import economia  # noqa: E402  (mesma pasta)
+
 from core import config, educacao  # noqa: E402
 
 SCHEMAS = config.ORIGENS
 IGNORAR = config.IGNORAR
 TABELA_CONTROLE = config.TABELA_CONTROLE
 MAX_LINHAS_POR_TABELA = config.MAX_LINHAS_POR_TABELA
+INCREMENTAL = config.INCREMENTAL
+ANOS_INCREMENTAL = config.ANOS_INCREMENTAL
+DIA_CARGA_COMPLETA = config.DIA_CARGA_COMPLETA
+CONFERIR_PELO_CATALOGO = config.CONFERIR_PELO_CATALOGO
 LOTE = 50_000  # linhas baixadas por vez
 TRAVA = 73519  # número da trava no PostgreSQL que impede duas cargas ao mesmo tempo
 
@@ -245,25 +251,38 @@ def conectar_postgres():
     return psycopg.connect(os.environ["POSTGRES_URL_SYNC"], autocommit=False)
 
 
-def conferir_atualizacao(cur_db, forcar: bool):
-    """Confere se o pipeline de origem terminou hoje. Sem tabela de controle configurada, não confere."""
+class SemNovidade(Exception):
+    """A origem não tem nada mais novo do que a última cópia: não é falha, é esperar a próxima."""
+
+
+def conferir_atualizacao(cur_db):
+    """(status, término em horário local) do pipeline de origem. Sem tabela de controle: (None, None)."""
     if not TABELA_CONTROLE:
         log.info("Sem tabela de controle configurada: a atualização da origem não será conferida.")
-        return None
+        return None, None
     cur_db.execute(f"SELECT status, data_final FROM {TABELA_CONTROLE}")
     status, fim = cur_db.fetchone()
     if fim.tzinfo is None:
         fim = fim.replace(tzinfo=ZoneInfo("UTC"))
-    fim_local = fim.astimezone(FUSO)
-    hoje = datetime.now(FUSO).date()
-    ok = status == "SUCCEEDED" and fim_local.date() == hoje
-    if not ok and not forcar:
-        raise RuntimeError(
-            f"Atualização do {config.SISTEMA_ORIGEM} não concluída hoje (status={status}, término={fim_local:%d/%m/%Y %H:%M}). "
-            "Nada foi copiado. Use --forcar para copiar mesmo assim."
-        )
+    fim_local = fim.astimezone(FUSO).replace(tzinfo=None)
     log.info("Atualização do %s: %s em %s", config.SISTEMA_ORIGEM, status, f"{fim_local:%d/%m/%Y %H:%M}")
-    return fim_local.replace(tzinfo=None)
+    return status, fim_local
+
+
+def exigir_novidade(status, fim_local, ultimo_origem):
+    """Copiar só quando a origem terminou bem E tem dados mais novos que a última cópia."""
+    if status is None:
+        return
+    if status != "SUCCEEDED":
+        raise SemNovidade(
+            f"A última atualização do {config.SISTEMA_ORIGEM} terminou com status {status} "
+            f"({fim_local:%d/%m/%Y %H:%M}). Nada foi copiado; a plataforma tenta de novo na próxima vez."
+        )
+    if ultimo_origem is not None and fim_local <= ultimo_origem:
+        raise SemNovidade(
+            f"O {config.SISTEMA_ORIGEM} ainda não atualizou: a última atualização ({fim_local:%d/%m/%Y %H:%M}) "
+            "já está na plataforma."
+        )
 
 
 def descrever(cur_db, tabela_sql):
@@ -286,13 +305,86 @@ def descrever(cur_db, tabela_sql):
     return colunas
 
 
-def listar_colunas(cur_db, catalogo, schema):
-    """Lista tabelas e colunas com SHOW TABLES + DESCRIBE (bem mais rápido que information_schema)."""
+def listar_colunas(cur_db, catalogo, schema, cache=None, completo=True):
+    """Tabelas (SHOW TABLES, 1 consulta) e colunas. As colunas vêm da cópia anterior (dicionário) e só são
+    lidas de novo no Databricks (DESCRIBE, 1 consulta por tabela) para tabelas novas ou no dia da carga
+    completa. Se a estrutura mudar no meio da semana, a cópia da tabela falha e é refeita com DESCRIBE."""
     log.info("Listando as tabelas de %s.%s ...", catalogo, schema)
     cur_db.execute(f"SHOW TABLES IN {catalogo}.{schema}")
     nomes = sorted(r[1] for r in cur_db.fetchall() if r[1] not in IGNORAR)
-    log.info("%d tabelas encontradas.", len(nomes))
-    return {tabela: descrever(cur_db, f"{catalogo}.{schema}.`{tabela}`") for tabela in nomes}
+    cache = cache or {}
+    resultado, descritas = {}, 0
+    for tabela in nomes:
+        if not completo and tabela in cache:
+            resultado[tabela] = (cache[tabela], True)
+        else:
+            resultado[tabela] = (descrever(cur_db, f"{catalogo}.{schema}.`{tabela}`"), False)
+            descritas += 1
+    log.info("%d tabelas encontradas (%d estruturas lidas no Databricks).", len(nomes), descritas)
+    return resultado
+
+
+def ler_cache_colunas(pg, destino) -> dict:
+    """Estrutura guardada na última carga: {tabela: [colunas]} (só se tiver o nome original das colunas)."""
+    with pg.cursor() as cur:
+        cur.execute("SELECT to_regclass('plataforma.dicionario') IS NOT NULL")
+        if not cur.fetchone()[0]:
+            pg.commit()
+            return {}
+        cur.execute("ALTER TABLE plataforma.dicionario ADD COLUMN IF NOT EXISTS original text")
+        cur.execute(
+            "SELECT tabela, coluna, original, tipo, descricao, ordem FROM plataforma.dicionario "
+            "WHERE schema_destino = %s ORDER BY tabela, ordem",
+            (destino,),
+        )
+        linhas = cur.fetchall()
+    pg.commit()
+    cache = {}
+    for tabela, coluna, original, tipo, descricao, ordem in linhas:
+        cache.setdefault(tabela, []).append(
+            {"coluna": coluna, "original": original, "tipo": tipo, "descricao": descricao, "ordem": ordem}
+        )
+    return {t: cols for t, cols in cache.items() if all(c["original"] for c in cols)}
+
+
+def inicio_incremental(hoje) -> str:
+    return f"{hoje.year - ANOS_INCREMENTAL}-01-01"
+
+
+def preparar_incremental(pg, destino, tabela, colunas, hoje):
+    """Se a tabela pode ser copiada só em parte, devolve (filtro na origem, função que completa com a
+    parte antiga). Se não (sem coluna de data, tabela nova, estrutura diferente), devolve (None, None)."""
+    coluna_data = INCREMENTAL.get(tabela)
+    if not coluna_data:
+        return None, None
+    alvo = next((c for c in colunas if c["coluna"] == coluna_data.lower()), None)
+    if not alvo:
+        log.warning("   %s: coluna %s não encontrada; cópia completa.", tabela, coluna_data)
+        return None, None
+    with pg.cursor() as cur:
+        cur.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = %s AND table_name = %s "
+            "ORDER BY ordinal_position",
+            (destino, tabela),
+        )
+        atuais = [r[0] for r in cur.fetchall()]
+    pg.commit()
+    if atuais != [c["coluna"] for c in colunas]:  # tabela nova ou estrutura mudou: cópia completa
+        return None, None
+    inicio = inicio_incremental(hoje)
+    filtro = f" WHERE `{alvo['original']}` >= '{inicio}' OR `{alvo['original']}` IS NULL"
+    nomes = ", ".join(atuais)
+
+    def completar():
+        with pg.cursor() as cur:
+            cur.execute(
+                f"INSERT INTO carga.{tabela} ({nomes}) SELECT {nomes} FROM {destino}.{tabela} "
+                f"WHERE {alvo['coluna']} < %s",
+                (inicio,),
+            )
+            return cur.rowcount
+
+    return filtro, completar
 
 
 class TabelaGrandeDemais(Exception):
@@ -348,15 +440,17 @@ def publicar(pg, destino, tabela, indices=None):
 
 
 def gravar_dicionario(pg, dicionario):
+    """Linhas: (schema_destino, tabela, coluna, tipo, descricao, ordem, original)."""
     with pg.cursor() as cur:
         cur.execute("""
             CREATE TABLE IF NOT EXISTS plataforma.dicionario (
                 schema_destino text, tabela text, coluna text, tipo text, descricao text, ordem integer)
         """)
+        cur.execute("ALTER TABLE plataforma.dicionario ADD COLUMN IF NOT EXISTS original text")
         schemas = sorted({d[0] for d in dicionario})
         cur.execute("DELETE FROM plataforma.dicionario WHERE schema_destino = ANY(%s)", (schemas,))
         with cur.copy(
-            "COPY plataforma.dicionario (schema_destino, tabela, coluna, tipo, descricao, ordem) FROM STDIN"
+            "COPY plataforma.dicionario (schema_destino, tabela, coluna, tipo, descricao, ordem, original) FROM STDIN"
         ) as copia:
             for linha in dicionario:
                 copia.write_row(linha)
@@ -370,7 +464,7 @@ def _origem_sql(origem: str) -> str:
     return f"{catalogo}.`{schema}`"
 
 
-def sincronizar_educacao(cur_db, pg):
+def sincronizar_educacao(cur_db, pg, completo=True):
     """Copia a lista fechada de tabelas da educação básica (core/educacao.py), só das escolas
     das entidades permitidas e sem dados pessoais. Retorna (tabelas, linhas, dicionário)."""
     origem = _origem_sql(config.EDUCACAO_ORIGEM)
@@ -380,11 +474,16 @@ def sincronizar_educacao(cur_db, pg):
         cur.execute(f"GRANT USAGE ON SCHEMA {destino} TO leitura_plataforma")
     pg.commit()
     escolas = educacao.filtro_escolas(origem, config.ENTIDADES_PERMITIDAS)
+    cache = {} if completo else ler_cache_colunas(pg, destino)
     n_tabelas, n_linhas, dicionario = 0, 0, []
     for tabela, permitidas in educacao.TABELAS.items():
         t0 = time.time()
-        existentes = descrever(cur_db, f"{origem}.`{tabela}`")
-        colunas = [c for c in existentes if c["coluna"] in permitidas]
+        guardadas = cache.get(tabela)
+        if guardadas and set(permitidas) <= {c["coluna"] for c in guardadas}:
+            colunas = [dict(c) for c in guardadas]
+        else:
+            existentes = descrever(cur_db, f"{origem}.`{tabela}`")
+            colunas = [c for c in existentes if c["coluna"] in permitidas]
         faltando = sorted(set(permitidas) - {c["coluna"] for c in colunas})
         if faltando:
             log.warning("   %s: colunas que não existem mais na origem: %s", tabela, ", ".join(faltando))
@@ -408,7 +507,9 @@ def sincronizar_educacao(cur_db, pg):
             f"{linhas:,}".replace(",", "."),
             time.time() - t0,
         )
-        dicionario += [(destino, tabela, c["coluna"], c["tipo"], c["descricao"], c["ordem"]) for c in colunas]
+        dicionario += [
+            (destino, tabela, c["coluna"], c["tipo"], c["descricao"], c["ordem"], c["original"]) for c in colunas
+        ]
     guardar_historico_inadimplencia(pg, destino)
     return n_tabelas, n_linhas, dicionario
 
@@ -443,8 +544,10 @@ def guardar_historico_inadimplencia(pg, destino):
     pg.commit()
 
 
-def registrar(pg, origem_em, tabelas, linhas, segundos, status, erro=None):
+def preparar_log(pg):
+    """Cria (ou atualiza) a tabela do registro de cargas."""
     with pg.cursor() as cur:
+        cur.execute("CREATE SCHEMA IF NOT EXISTS plataforma")
         # Versões anteriores usavam o nome aasi_atualizado_em
         cur.execute("""
             DO $$ BEGIN
@@ -458,6 +561,12 @@ def registrar(pg, origem_em, tabelas, linhas, segundos, status, erro=None):
                 copiado_em timestamp, origem_atualizado_em timestamp, tabelas integer,
                 linhas bigint, segundos integer, status text, erro text)
         """)
+    pg.commit()
+
+
+def registrar(pg, origem_em, tabelas, linhas, segundos, status, erro=None):
+    preparar_log(pg)
+    with pg.cursor() as cur:
         cur.execute(
             """INSERT INTO plataforma.log_copia
                        (copiado_em, origem_atualizado_em, tabelas, linhas, segundos, status, erro)
@@ -468,13 +577,31 @@ def registrar(pg, origem_em, tabelas, linhas, segundos, status, erro=None):
     pg.commit()
 
 
-def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
+def _ultimas_cargas(pg):
+    """(origem da última cópia que deu certo, status da última tentativa)."""
+    preparar_log(pg)
+    with pg.cursor() as cur:
+        cur.execute("SELECT max(origem_atualizado_em) FROM plataforma.log_copia WHERE status = 'OK'")
+        ultimo_origem = cur.fetchone()[0]
+        cur.execute("SELECT status FROM plataforma.log_copia ORDER BY copiado_em DESC LIMIT 1")
+        linha = cur.fetchone()
+    pg.commit()
+    return ultimo_origem, (linha[0] if linha else None)
+
+
+def main(forcar=False, conectar_origem=conectar_databricks, entrar=False, pedido=False):
+    """Carga da origem. Devolve "ok", "sem_novidade", "ja_feito" ou "ocupado".
+
+    forcar: copia mesmo sem novidade na origem (e tudo por completo).
+    pedido: botão "Buscar dados novos" (não para no "já sincronizado hoje")."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # Esconde as mensagens internas da biblioteca ("POST request... OK" a cada 5 segundos)
     _silenciar_bibliotecas()
     # O endereço de login (modo navegador) continua aparecendo
     logging.getLogger("databricks.sql.auth.oauth").setLevel(logging.INFO)
     inicio = time.time()
+    agora = datetime.now(FUSO).replace(tzinfo=None)
+    completo = forcar or entrar or agora.weekday() == DIA_CARGA_COMPLETA
     pg = conectar_postgres()
     with pg.cursor() as cur:  # uma carga por vez (madrugada, pedido do botão, manual)
         cur.execute("SELECT pg_try_advisory_lock(%s)", (TRAVA,))
@@ -483,7 +610,7 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
     if not livre:
         log.info("Outra carga já está em andamento. Nada a fazer agora.")
         pg.close()
-        return
+        return "ocupado"
     origem_em, n_tabelas, n_linhas = None, 0, 0
     pulou = []
     avisos = []
@@ -494,23 +621,36 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
             cur.execute("SELECT to_regclass('plataforma.log_copia') IS NOT NULL")
             tem_log = cur.fetchone()[0]
             ja_feito = False
-            if tem_log and not forcar and not entrar:
+            if tem_log and not forcar and not entrar and not pedido:
                 cur.execute(
                     """SELECT EXISTS (SELECT 1 FROM plataforma.log_copia
                                WHERE status = 'OK' AND copiado_em::date = %s)""",
-                    (datetime.now(FUSO).date(),),
+                    (agora.date(),),
                 )
                 ja_feito = cur.fetchone()[0]
         pg.commit()
         if ja_feito:
-            # O cron tenta às 05h, 06h e 07h; depois que deu certo, as outras tentativas
+            # O cron tenta mais de uma vez por manhã; depois que deu certo, as outras tentativas
             # terminam aqui, sem nem ligar o Databricks.
             log.info("Já sincronizado hoje. Nada a fazer.")
-            return
+            return "ja_feito"
+
+        ultimo_origem, ultimo_status = _ultimas_cargas(pg)
+        catalogo_em = None
+        if CONFERIR_PELO_CATALOGO and TABELA_CONTROLE and not forcar and not entrar:
+            catalogo_em = economia.data_no_catalogo(TABELA_CONTROLE, ARQUIVO_LOGIN)
+            observacoes = economia.ler_observacoes(pg)
+            if economia.pode_pular(observacoes, catalogo_em, ultimo_status, agora):
+                raise SemNovidade(
+                    f"O {config.SISTEMA_ORIGEM} ainda não atualizou (conferido no catálogo, sem ligar o SQL Warehouse)."
+                )
 
         with sessao_origem(conectar_origem, entrar) as novo_cursor:
             cur_db = novo_cursor()
-            origem_em = conferir_atualizacao(cur_db, forcar)
+            status, origem_em = conferir_atualizacao(cur_db)
+            economia.observar(pg, catalogo_em, origem_em, agora)
+            if not forcar:
+                exigir_novidade(status, origem_em, ultimo_origem)
             dicionario = []
 
             for origem, destino in SCHEMAS.items():
@@ -519,11 +659,34 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
                     cur.execute(f"CREATE SCHEMA IF NOT EXISTS {destino}")
                     cur.execute(f"GRANT USAGE ON SCHEMA {destino} TO leitura_plataforma")
                 pg.commit()
+                cache = {} if completo else ler_cache_colunas(pg, destino)
 
-                for tabela, colunas in listar_colunas(cur_db, catalogo, schema).items():
+                for tabela, (colunas, do_cache) in listar_colunas(cur_db, catalogo, schema, cache, completo).items():
                     t0 = time.time()
+                    filtro, completar = (
+                        (None, None) if completo else preparar_incremental(pg, destino, tabela, colunas, agora.date())
+                    )
                     try:
-                        linhas = copiar_tabela(cur_db, pg, origem, tabela, colunas)
+                        linhas = None
+                        for tentativa in (1, 2):
+                            try:
+                                linhas = copiar_tabela(cur_db, pg, origem, tabela, colunas, filtro or "")
+                                if completar:
+                                    linhas += completar()
+                                break
+                            except TabelaGrandeDemais:
+                                raise
+                            except Exception as e:
+                                if tentativa == 2 or not (do_cache or filtro):
+                                    raise
+                                # A estrutura guardada pode estar velha: lê de novo e copia por completo
+                                pg.rollback()
+                                with contextlib.suppress(Exception):
+                                    cur_db.close()
+                                cur_db = novo_cursor()
+                                log.warning("   %s: cópia rápida falhou (%s); lendo a estrutura de novo.", tabela, e)
+                                colunas = descrever(cur_db, f"{catalogo}.{schema}.`{tabela}`")
+                                do_cache, filtro, completar = False, None, None
                     except TabelaGrandeDemais as e:
                         pg.rollback()  # descarta o que foi gravado dessa tabela
                         log.warning("PULADA: %s. Inclua em IGNORAR ou aumente MAX_LINHAS_POR_TABELA.", e)
@@ -536,21 +699,23 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
                     n_tabelas += 1
                     n_linhas += linhas
                     log.info(
-                        "OK  %s.%s -> %s.%s  (%s linhas, %.0fs)",
+                        "OK  %s.%s -> %s.%s  (%s linhas%s, %.0fs)",
                         origem,
                         tabela,
                         destino,
                         tabela,
                         f"{linhas:,}".replace(",", "."),
+                        f", incremental desde {inicio_incremental(agora.date())}" if filtro else "",
                         time.time() - t0,
                     )
                     dicionario += [
-                        (destino, tabela, c["coluna"], c["tipo"], c["descricao"], c["ordem"]) for c in colunas
+                        (destino, tabela, c["coluna"], c["tipo"], c["descricao"], c["ordem"], c["original"])
+                        for c in colunas
                     ]
 
             if config.EDUCACAO_ORIGEM:
                 try:
-                    t, n, dic_edu = sincronizar_educacao(cur_db, pg)
+                    t, n, dic_edu = sincronizar_educacao(cur_db, pg, completo)
                     n_tabelas += t
                     n_linhas += n
                     dicionario += dic_edu
@@ -571,11 +736,18 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
             "; ".join(([f"Tabelas puladas por tamanho: {', '.join(pulou)}"] if pulou else []) + avisos) or None,
         )
         log.info(
-            "Concluído: %d tabelas, %s linhas em %.0fs",
+            "Concluído: %d tabelas, %s linhas em %.0fs (%s)",
             n_tabelas,
             f"{n_linhas:,}".replace(",", "."),
             time.time() - inicio,
+            "carga completa" if completo else "carga rápida",
         )
+        return "ok"
+    except SemNovidade as e:
+        pg.rollback()
+        registrar(pg, origem_em, 0, 0, time.time() - inicio, "AGUARDANDO", str(e))
+        log.info("Sem novidade: %s", e)
+        return "sem_novidade"
     except Exception as e:
         pg.rollback()
         status = "LOGIN_VENCIDO" if isinstance(e, LoginVencido) else "ERRO"
@@ -587,7 +759,7 @@ def main(forcar=False, conectar_origem=conectar_databricks, entrar=False):
 
 
 def atender_pedidos(conectar_origem=conectar_databricks):
-    """Atende o botão "Buscar dados novos": roda a carga se houver pedido pendente."""
+    """Atende o botão "Buscar dados novos": confere a origem e só copia se houver dado novo."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     pg = conectar_postgres()
     try:
@@ -595,13 +767,19 @@ def atender_pedidos(conectar_origem=conectar_databricks):
             cur.execute("SELECT to_regclass('acesso.pedidos_carga') IS NOT NULL")
             if not cur.fetchone()[0]:
                 return
+            # Pedido parado há mais de 1 hora (cron parado, servidor reiniciado): cancela com aviso
+            cur.execute(
+                """UPDATE acesso.pedidos_carga SET situacao = 'cancelado', concluido_em = now(),
+                          mensagem = 'Pedido expirado sem atendimento. Peça de novo.'
+                   WHERE situacao = 'pendente' AND pedido_em < now() - interval '1 hour'"""
+            )
             cur.execute(
                 """SELECT id, pedido_por FROM acesso.pedidos_carga WHERE situacao = 'pendente'
                    ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"""
             )
             pedido = cur.fetchone()
             if not pedido:
-                pg.rollback()
+                pg.commit()
                 return
             cur.execute(
                 "UPDATE acesso.pedidos_carga SET situacao = 'em andamento', iniciado_em = now() WHERE id = %s",
@@ -610,8 +788,12 @@ def atender_pedidos(conectar_origem=conectar_databricks):
         pg.commit()
         log.info("Pedido de carga %s, feito por %s.", pedido[0], pedido[1])
         try:
-            main(forcar=True, conectar_origem=conectar_origem)
-            situacao, mensagem = "concluido", None
+            resultado = main(pedido=True, conectar_origem=conectar_origem)
+            situacao = "concluido"
+            mensagem = {
+                "sem_novidade": f"Os dados já estavam atualizados: o {config.SISTEMA_ORIGEM} não tinha nada mais novo.",
+                "ocupado": "Já havia uma carga em andamento; os dados chegam com ela.",
+            }.get(resultado)
         except Exception as e:
             situacao, mensagem = "erro", str(e)[:500]
         with pg.cursor() as cur:

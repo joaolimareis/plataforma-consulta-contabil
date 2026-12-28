@@ -60,14 +60,40 @@ Conexão com o Databricks fechada: 45 consultas em 640s.
 ```
 
 As tentativas das 06h e 07h, quando a das 05h deu certo, registram só `Já sincronizado hoje. Nada a fazer.`,
-sem conectar no Databricks. Para conferir que nenhuma carga ficou rodando: `sudo docker ps -a | grep sincronizacao`
+sem conectar no Databricks.
+
+### Economia de consultas
+
+A carga foi feita para gastar o mínimo do SQL Warehouse:
+
+- **Sem novidade, sem cópia.** Se a origem não tem rodada nova desde a última carga, nada é copiado e a
+  tentativa fica registrada como `AGUARDANDO` (não é erro). No site, os administradores veem só uma linha
+  discreta: "a origem ainda não atualizou". Alerta no Teams só se isso durar mais de 72 horas.
+- **Conferência pelo catálogo.** Antes de ligar o Warehouse, a carga pergunta à API do Unity Catalog quando a
+  tabela de controle mudou (isso não usa o Warehouse). A plataforma só confia nessa resposta depois de ver,
+  em pelo menos 3 conferências seguidas, que o catálogo muda sempre que a origem muda; enquanto isso, ou se a
+  última carga falhou, ou se a última conferência pelo Warehouse tem mais de 48 horas, ela confere pelo
+  Warehouse como antes. As observações ficam em `plataforma.observacao_catalogo`. Desligar:
+  `conferir_pelo_catalogo = false`.
+- **Estrutura guardada.** A estrutura das tabelas (antes um `DESCRIBE` por tabela, ~31 consultas) vem do
+  dicionário da carga anterior. Tabela nova, dia de carga completa ou cópia que falhou com a estrutura guardada
+  fazem a tabela ser lida de novo.
+- **Carga incremental.** Tabelas listadas em `incremental` trazem do Databricks só os anos recentes
+  (`anos_incremental`); os anos anteriores são reaproveitados da cópia atual. Uma vez por semana
+  (`dia_carga_completa`, 0 = segunda … 6 = domingo) tudo é copiado por completo, o que corrige qualquer
+  mudança em anos antigos.
+
+O log diz o que aconteceu: `Sem novidade: ...`, `N tabelas encontradas (M estruturas lidas no Databricks)`, `incremental desde AAAA-01-01`
+e, no fim, `carga rápida` ou `carga completa`. Para conferir que nenhuma carga ficou rodando: `sudo docker ps -a | grep sincronizacao`
 (não deve aparecer nada).
 
 ### Botão "Buscar dados novos"
 
 Os administradores podem pedir uma carga pela barra do topo. O pedido fica na tabela `acesso.pedidos_carga` e o
 cron (a cada 5 minutos, `scripts/atender_pedidos.sh`) roda a carga. Regras: um pedido por vez e no máximo um a
-cada 2 horas. Pedidos recentes:
+cada 2 horas. O botão só copia se a origem tiver dado novo; se não tiver, o pedido termina com "Os dados já
+estavam atualizados" (custa no máximo uma consulta). Pedidos cancelados ou terminados há mais de 24 horas não
+aparecem no site. Pedidos recentes:
 
 ```bash
 ./scripts/psql.sh -c "SELECT * FROM acesso.pedidos_carga ORDER BY id DESC LIMIT 10"
@@ -121,6 +147,12 @@ migrações novas, rode cada uma uma vez:
 
 ```bash
 ./scripts/psql.sh < scripts/migracoes/0002_renomear_coluna_log.sql
+```
+
+A 0006 (versão 0.15.0) permite a situação "cancelado" nos pedidos do botão:
+
+```bash
+./scripts/psql.sh < scripts/migracoes/0006_pedido_cancelado.sql
 ```
 
 A 0005 (versão 0.14.1) cria o perfil "tela" (TV):

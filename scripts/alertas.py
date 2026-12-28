@@ -29,7 +29,7 @@ REPETIR_APOS = timedelta(hours=24)
 LIMITE_FALHAS_15MIN = 10
 LIMITE_DISCO = 90  # % usado
 DIAS_CERTIFICADO = 15
-HORAS_SEM_CARGA = 48
+HORAS_SEM_CARGA = 72
 
 
 # ---------------------------------------------------------------------------
@@ -160,10 +160,14 @@ def avaliar(d: dict) -> list[tuple[str, str]]:
     if d.get("acessos") is not None and a.get("admins_ativos", 1) == 0:
         problemas.append(("sem_admin", "Nenhum administrador ativo."))
     carga = d.get("carga")
+    horas = int(carga[2]) if carga and carga[2] not in (None, "") else None
     if carga and carga[0] == "LOGIN_VENCIDO":
         problemas.append(("login_databricks", "O login salvo do Databricks venceu: a carga diária parou."))
-    elif carga and carga[2] not in (None, "") and int(carga[2]) >= HORAS_SEM_CARGA:
-        problemas.append(("sem_carga", f"Nenhuma carga com sucesso há {carga[2]} horas."))
+    elif carga and carga[0] == "ERRO":
+        problemas.append(("carga_falhou", f"A última carga falhou ({carga[1]}). Veja /var/log/plataforma-sync.log."))
+    elif horas is not None and horas >= HORAS_SEM_CARGA:
+        # "AGUARDANDO" = a origem não atualizou (feriado, atraso da IATEC): só avisa se durar muito
+        problemas.append(("sem_carga", f"A origem não atualiza há {horas} horas (última carga com sucesso)."))
     for servico in ("banco", "plataforma"):
         estado = (d.get("containers") or {}).get(servico)
         if d.get("containers") is not None and estado != "running":

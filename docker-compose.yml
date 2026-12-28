@@ -29,6 +29,7 @@ services:
 
   plataforma:
     build: .
+    image: plataforma-contabil:local   # a mesma imagem serve à sincronização
     restart: unless-stopped
     depends_on:
       banco:
@@ -57,6 +58,7 @@ services:
 
   sincronizacao:
     build: .
+    image: plataforma-contabil:local   # atualizada junto com a plataforma no `up -d --build`
     profiles: ["sincronizacao"]   # não sobe sozinho; roda pelo cron
     depends_on:
       banco:

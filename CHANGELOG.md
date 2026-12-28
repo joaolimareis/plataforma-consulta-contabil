@@ -2,6 +2,32 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versionamento semântico.
 
+## [0.15.0] - 2026-12-28
+
+Economia de consultas no Databricks e avisos mais claros.
+
+### Adicionado
+- Conferência pela API do Unity Catalog antes de ligar o SQL Warehouse, com validação automática: só é usada
+  depois de mostrar, em 3 conferências seguidas, que acompanha a origem (`plataforma.observacao_catalogo`).
+- Estrutura das tabelas reaproveitada do dicionário (sem um `DESCRIBE` por tabela), relida em tabela nova, no
+  dia da carga completa ou se a cópia falhar.
+- Carga incremental por ano nas tabelas de `incremental`, com carga completa semanal (`dia_carga_completa`).
+- Configuração nova em `[sincronizacao]`: `incremental`, `anos_incremental`, `dia_carga_completa`,
+  `conferir_pelo_catalogo`.
+- Migração 0006: situação "cancelado" nos pedidos do botão.
+
+### Alterado
+- Origem sem rodada nova não é mais erro: fica como `AGUARDANDO`. No site, só uma linha discreta para os
+  administradores; aviso amarelo apenas para falha de verdade, com o motivo resumido.
+- Botão "Buscar dados novos" só copia se houver dado novo; senão responde "Os dados já estavam atualizados".
+- Pedidos cancelados ou terminados há mais de 24 horas não aparecem mais no topo.
+- Alertas do Teams: falha de carga avisa na hora; origem parada só depois de 72 horas.
+- Plataforma e sincronização usam a mesma imagem (`plataforma-contabil:local`): `up -d --build` atualiza as duas.
+- Linha da meta de fé no gráfico de matrículas em âmbar.
+
+### No servidor
+- Rodar a migração 0006 e reconstruir com `sudo docker compose up -d --build`.
+
 ## [0.14.3] - 2026-12-23
 
 Documentação como código (Docs-as-Code).
