@@ -1,5 +1,5 @@
 # Uma imagem só, usada pela plataforma e pela sincronização
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 TZ=America/Sao_Paulo
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
